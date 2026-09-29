@@ -1,9 +1,6 @@
-package domain;
-
+package vn.doan.domain;
 import java.time.LocalDate;
-import jakarta.persistence.*;
-@Entity
-@Table(name = "customer")
+
 public class Customer{
     private String id;
     private String userId;
