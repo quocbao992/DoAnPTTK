@@ -11,9 +11,9 @@ public class Package {
     }
 
     public Package(String name, String description, String id, long durationInDays, boolean status) {
+        this.id = id;
         this.name = name;
         this.description = description;
-        this.id = id;
         this.durationInDays = durationInDays;
         this.status = status;
     }
