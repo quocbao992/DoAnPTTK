@@ -1,4 +1,4 @@
-package domain;
+package vn.doan.domain;
 
 public class Package {
     private String name;

@@ -5,21 +5,22 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import vn.doan.domain.Customer;
-
+import io.micrometer.common.lang.NonNull;
+import vn.doan.domain.Subscription;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-
+@SuppressWarnings("null")
 @Repository
 public class SubscriptionRepository{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
+    @NonNull 
     private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
         rs.getString("id"),
         rs.getString("customerId"),
-        rs.getString("pakageId"),
+        rs.getString("packageId"),
         rs.getObject("startDate", LocalDateTime.class),
         rs.getObject("endDate", LocalDateTime.class),
         rs.getString("status")
@@ -38,7 +39,7 @@ public class SubscriptionRepository{
 
     public List<Subscription> findByCustomerId(String customerId){
         String sql = "SELECT * from subscription WHERE customerId = ?";
-        return jdbcTemplate.query(sql, subscriptionRowMappe, customerId );
+        return jdbcTemplate.query(sql, subscriptionRowMapper, customerId );
     }
 
     public List<Subscription> findActiveSubscriptionByCustomerId(String customerId){
@@ -47,7 +48,7 @@ public class SubscriptionRepository{
     } 
 
     public List<Subscription> findExpiringSubscriptions(int days){
-        String sql = "SELECT * FROM subscriptions WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
-        return jdbcTemplate.query(sql, rowMapper, days);
+        String sql = "SELECT * FROM subscription WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
+        return jdbcTemplate.query(sql, subscriptionRowMapper, days);
     }
 }
