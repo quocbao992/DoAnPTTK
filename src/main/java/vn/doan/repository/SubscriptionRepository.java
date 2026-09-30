@@ -50,4 +50,15 @@ public class SubscriptionRepository{
         String sql = "SELECT * FROM subscriptions WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
         return jdbcTemplate.query(sql, rowMapper, days);
     }
+
+    public int save(Subscription subscription){
+        String sql = "INSERT INTO subscription (id, customerId, pakageId, startDate, endDate, status)";
+        return jdbcTemplate.update(sql,
+        subscription.getId(),
+        subscription.getCustomerId(),
+        subscription.getPakageId(),
+        subscription.getStartDate(),
+        subscription.getEndDate(),
+        subscription.getStatus());
+    }
 }
