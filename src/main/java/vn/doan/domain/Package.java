@@ -1,0 +1,62 @@
+package vn.doan.domain;
+
+public class Package {
+    private String name;
+    private String description;
+    private String id;
+    private long durationInDays;
+    private boolean status;
+
+    public Package() {
+    }
+
+    public Package(String name, String description, String id, long durationInDays, boolean status) {
+        this.name = name;
+        this.description = description;
+        this.id = id;
+        this.durationInDays = durationInDays;
+        this.status = status;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public long getDurationInDays() {
+        return durationInDays;
+    }
+
+    public void setDurationInDays(long durationInDays) {
+        this.durationInDays = durationInDays;
+    }
+
+    public boolean isStatus() {
+        return status;
+    }
+
+    public void setStatus(boolean status) {
+        this.status = status;
+    }
+
+    
+}
