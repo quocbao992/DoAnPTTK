@@ -5,7 +5,8 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import vn.doan.domain.Customer;
+import java.time.LocalDateTime;
+import vn.doan.domain.Subscription;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +39,7 @@ public class SubscriptionRepository{
 
     public List<Subscription> findByCustomerId(String customerId){
         String sql = "SELECT * from subscription WHERE customerId = ?";
-        return jdbcTemplate.query(sql, subscriptionRowMappe, customerId );
+        return jdbcTemplate.query(sql, subscriptionRowMapper, customerId );
     }
 
     public List<Subscription> findActiveSubscriptionByCustomerId(String customerId){
@@ -47,12 +48,12 @@ public class SubscriptionRepository{
     } 
 
     public List<Subscription> findExpiringSubscriptions(int days){
-        String sql = "SELECT * FROM subscriptions WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
-        return jdbcTemplate.query(sql, rowMapper, days);
+        String sql = "SELECT * FROM subscription WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
+        return jdbcTemplate.query(sql, subscriptionrowMapper, days);
     }
 
     public int save(Subscription subscription){
-        String sql = "INSERT INTO subscription (id, customerId, pakageId, startDate, endDate, status)";
+        String sql = "INSERT INTO subscription (id, customerId, pakageId, startDate, endDate, status) VALUES (?, ?, ?, ?, ?, ?)";
         return jdbcTemplate.update(sql,
         subscription.getId(),
         subscription.getCustomerId(),
