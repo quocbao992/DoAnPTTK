@@ -18,7 +18,7 @@ public class OrderRepository {
         Order order = new Order();
         order.setId(rs.getString("id")); 
         order.setCustomerId(rs.getString("customerId")); 
-        order.setTotalAmount(rs.getLong("totalAmount")); 
+        order.setTotalAmount(rs.getLong("totalAmount"));
         order.setStatus(rs.getString("status"));
         
         Timestamp createdAt = rs.getTimestamp("createdAt"); 
