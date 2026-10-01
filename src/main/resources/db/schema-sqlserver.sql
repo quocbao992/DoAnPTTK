@@ -1,125 +1,208 @@
 USE webgym;
 GO
 
-CREATE TABLE user_accounts (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    username NVARCHAR(50) NOT NULL UNIQUE,
-    password_hash NVARCHAR(100) NOT NULL,
-    full_name NVARCHAR(120) NOT NULL,
-    email NVARCHAR(120) NULL UNIQUE,
-    phone NVARCHAR(20) NULL,
-    role NVARCHAR(20) NOT NULL CHECK (role IN ('ADMIN','SALES','CUSTOMER','WAREHOUSE')),
-    enabled BIT NOT NULL DEFAULT 1,
-    created_at DATETIME2 NOT NULL
-);
+IF OBJECT_ID(N'dbo.users', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.users (
+        id NVARCHAR(50) NOT NULL,
+        username NVARCHAR(50) NOT NULL,
+        hashPassword NVARCHAR(255) NOT NULL,
+        role NVARCHAR(30) NOT NULL,
+        email NVARCHAR(120) NULL,
+        displayName NVARCHAR(120) NOT NULL,
+        avatarUrl NVARCHAR(500) NULL,
+        avatarId NVARCHAR(100) NULL,
+        createdAt DATETIME2 NOT NULL CONSTRAINT df_users_createdAt DEFAULT SYSUTCDATETIME(),
+        updatedAt DATETIME2 NOT NULL CONSTRAINT df_users_updatedAt DEFAULT SYSUTCDATETIME(),
 
-CREATE TABLE customer_profiles (
-    user_id BIGINT PRIMARY KEY REFERENCES user_accounts(id),
-    date_of_birth DATE NULL,
-    gender NVARCHAR(20) NULL CHECK (gender IN ('MALE','FEMALE','OTHER')),
-    address NVARCHAR(500) NULL,
-    avatar_url NVARCHAR(500) NULL,
-    created_at DATETIME2 NOT NULL,
-    updated_at DATETIME2 NOT NULL
-);
+        CONSTRAINT pk_users PRIMARY KEY (id),
+        CONSTRAINT uq_users_username UNIQUE (username),
+        CONSTRAINT uq_users_email UNIQUE (email)
+    );
+END;
+GO
 
-CREATE TABLE products (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    sku NVARCHAR(30) NOT NULL UNIQUE,
-    name NVARCHAR(150) NOT NULL,
-    description NVARCHAR(1000) NULL,
-    image_url NVARCHAR(500) NULL,
-    category NVARCHAR(80) NOT NULL,
-    price DECIMAL(15,2) NOT NULL CHECK (price >= 0),
-    stock_quantity INT NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
-    active BIT NOT NULL DEFAULT 1,
-    version BIGINT NOT NULL DEFAULT 0
-);
-CREATE INDEX ix_products_catalog ON products(active, category, price);
+IF OBJECT_ID(N'dbo.customer', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.customer (
+        id NVARCHAR(50) NOT NULL,
+        userId NVARCHAR(50) NOT NULL,
+        name NVARCHAR(120) NOT NULL,
+        dateOfBirth DATE NULL,
+        gender BIT NOT NULL,
+        address NVARCHAR(500) NULL,
+        phone NVARCHAR(20) NULL,
 
-CREATE TABLE gym_packages (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    code NVARCHAR(30) NOT NULL UNIQUE,
-    name NVARCHAR(150) NOT NULL,
-    description NVARCHAR(1000) NULL,
-    duration_days INT NOT NULL,
-    price DECIMAL(15,2) NOT NULL CHECK (price >= 0),
-    active BIT NOT NULL DEFAULT 1
-);
+        CONSTRAINT pk_customer PRIMARY KEY (id),
+        CONSTRAINT uq_customer_userId UNIQUE (userId),
+        CONSTRAINT fk_customer_users
+            FOREIGN KEY (userId) REFERENCES dbo.users(id)
+    );
+END;
+GO
 
-CREATE TABLE customer_orders (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    code NVARCHAR(40) NOT NULL UNIQUE,
-    customer_id BIGINT NOT NULL REFERENCES user_accounts(id),
-    status NVARCHAR(20) NOT NULL CHECK (status IN ('PENDING','APPROVED','CANCELLED')),
-    total DECIMAL(15,2) NOT NULL,
-    payment_method NVARCHAR(30) NOT NULL CHECK (payment_method IN ('CASH','BANK_TRANSFER','CARD')),
-    created_at DATETIME2 NOT NULL,
-    approved_at DATETIME2 NULL,
-    cancelled_at DATETIME2 NULL,
-    cancel_reason NVARCHAR(500) NULL,
-    sales_staff_id BIGINT NULL REFERENCES user_accounts(id),
-    version BIGINT NOT NULL DEFAULT 0
-);
-CREATE INDEX ix_orders_customer_created ON customer_orders(customer_id, created_at DESC);
-CREATE INDEX ix_orders_status_created ON customer_orders(status, created_at DESC);
-CREATE INDEX ix_orders_staff_approved ON customer_orders(sales_staff_id, approved_at DESC);
+IF OBJECT_ID(N'dbo.product', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.product (
+        id NVARCHAR(50) NOT NULL,
+        name NVARCHAR(150) NOT NULL,
+        price BIGINT NOT NULL,
+        stockQuantity BIGINT NOT NULL,
+        description NVARCHAR(1000) NULL,
+        imageUrl NVARCHAR(500) NULL,
 
-CREATE TABLE order_items (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    order_id BIGINT NOT NULL REFERENCES customer_orders(id),
-    item_type NVARCHAR(20) NOT NULL CHECK (item_type IN ('PRODUCT','PACKAGE')),
-    product_id BIGINT NULL REFERENCES products(id),
-    gym_package_id BIGINT NULL REFERENCES gym_packages(id),
-    item_name_snapshot NVARCHAR(150) NOT NULL,
-    unit_price DECIMAL(15,2) NOT NULL,
-    quantity INT NOT NULL CHECK (quantity > 0),
-    subtotal DECIMAL(15,2) NOT NULL,
-    CONSTRAINT ck_order_items_reference CHECK (
-        (item_type = 'PRODUCT' AND product_id IS NOT NULL AND gym_package_id IS NULL) OR
-        (item_type = 'PACKAGE' AND product_id IS NULL AND gym_package_id IS NOT NULL)
-    )
-);
-CREATE INDEX ix_order_items_order ON order_items(order_id);
+        CONSTRAINT pk_product PRIMARY KEY (id),
+        CONSTRAINT ck_product_price CHECK (price >= 0),
+        CONSTRAINT ck_product_stockQuantity CHECK (stockQuantity >= 0)
+    );
+END;
+GO
 
-CREATE TABLE payments (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    order_id BIGINT NOT NULL REFERENCES customer_orders(id),
-    amount DECIMAL(15,2) NOT NULL CHECK (amount >= 0),
-    payment_method NVARCHAR(30) NOT NULL CHECK (payment_method IN ('CASH','BANK_TRANSFER','CARD')),
-    payment_status NVARCHAR(20) NOT NULL CHECK (payment_status IN ('PENDING','SUCCESS','FAILED','CANCELLED','REFUNDED')),
-    transaction_code NVARCHAR(50) NOT NULL UNIQUE,
-    paid_at DATETIME2 NULL,
-    created_at DATETIME2 NOT NULL,
-    updated_at DATETIME2 NOT NULL,
-    version BIGINT NOT NULL DEFAULT 0
-);
-CREATE INDEX ix_payments_order_status ON payments(order_id, payment_status);
-CREATE INDEX ix_payments_created_at ON payments(created_at DESC);
+IF OBJECT_ID(N'dbo.package', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.package (
+        id NVARCHAR(50) NOT NULL,
+        name NVARCHAR(150) NOT NULL,
+        description NVARCHAR(1000) NULL,
+        durationInDays BIGINT NOT NULL,
+        status BIT NOT NULL,
 
-CREATE TABLE subscriptions (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    customer_id BIGINT NOT NULL REFERENCES user_accounts(id),
-    gym_package_id BIGINT NOT NULL REFERENCES gym_packages(id),
-    order_item_id BIGINT NOT NULL UNIQUE REFERENCES order_items(id),
-    start_date DATE NOT NULL,
-    end_date DATE NOT NULL,
-    status NVARCHAR(20) NOT NULL CHECK (status IN ('PENDING','ACTIVE','PAUSED','EXPIRED','CANCELLED')),
-    created_at DATETIME2 NOT NULL,
-    updated_at DATETIME2 NOT NULL,
-    version BIGINT NOT NULL DEFAULT 0,
-    CONSTRAINT ck_subscriptions_dates CHECK (end_date >= start_date)
-);
-CREATE INDEX ix_subscriptions_customer_status ON subscriptions(customer_id, status);
-CREATE INDEX ix_subscriptions_status_end ON subscriptions(status, end_date);
+        CONSTRAINT pk_package PRIMARY KEY (id),
+        CONSTRAINT ck_package_durationInDays CHECK (durationInDays > 0)
+    );
+END;
+GO
 
-CREATE TABLE invoices (
-    id BIGINT IDENTITY(1,1) PRIMARY KEY,
-    invoice_number NVARCHAR(40) NOT NULL UNIQUE,
-    order_id BIGINT NOT NULL UNIQUE REFERENCES customer_orders(id),
-    issued_at DATETIME2 NOT NULL,
-    total DECIMAL(15,2) NOT NULL,
-    status NVARCHAR(20) NOT NULL CHECK (status IN ('ISSUED','VOID'))
-);
-CREATE INDEX ix_invoices_issued_at ON invoices(issued_at DESC);
+IF OBJECT_ID(N'dbo.orders', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.orders (
+        id NVARCHAR(50) NOT NULL,
+        customerId NVARCHAR(50) NOT NULL,
+        totalAmount BIGINT NOT NULL,
+        status NVARCHAR(30) NOT NULL,
+        createdAt DATETIME2 NOT NULL CONSTRAINT df_orders_createdAt DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT pk_orders PRIMARY KEY (id),
+        CONSTRAINT fk_orders_customer
+            FOREIGN KEY (customerId) REFERENCES dbo.customer(id),
+        CONSTRAINT ck_orders_totalAmount CHECK (totalAmount >= 0)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.order_items', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.order_items (
+        id NVARCHAR(50) NOT NULL,
+        orderId NVARCHAR(50) NOT NULL,
+        packageId NVARCHAR(50) NULL,
+        productId NVARCHAR(50) NULL,
+        quantity BIGINT NOT NULL,
+        price BIGINT NOT NULL,
+
+        CONSTRAINT pk_order_items PRIMARY KEY (id),
+        CONSTRAINT fk_order_items_orders
+            FOREIGN KEY (orderId) REFERENCES dbo.orders(id),
+        CONSTRAINT fk_order_items_package
+            FOREIGN KEY (packageId) REFERENCES dbo.package(id),
+        CONSTRAINT fk_order_items_product
+            FOREIGN KEY (productId) REFERENCES dbo.product(id),
+        CONSTRAINT ck_order_items_quantity CHECK (quantity > 0),
+        CONSTRAINT ck_order_items_price CHECK (price >= 0),
+        CONSTRAINT ck_order_items_reference CHECK (
+            (packageId IS NOT NULL AND productId IS NULL)
+            OR (packageId IS NULL AND productId IS NOT NULL)
+        )
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.payment', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.payment (
+        id NVARCHAR(50) NOT NULL,
+        orderId NVARCHAR(50) NOT NULL,
+        totalAmount BIGINT NOT NULL,
+        paymentMethod NVARCHAR(30) NOT NULL,
+        paymentStatus NVARCHAR(30) NOT NULL,
+        paymentDate DATETIME2 NULL,
+
+        CONSTRAINT pk_payment PRIMARY KEY (id),
+        CONSTRAINT fk_payment_orders
+            FOREIGN KEY (orderId) REFERENCES dbo.orders(id),
+        CONSTRAINT ck_payment_totalAmount CHECK (totalAmount >= 0)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.subscription', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.subscription (
+        id NVARCHAR(50) NOT NULL,
+        customerId NVARCHAR(50) NOT NULL,
+        packageId NVARCHAR(50) NOT NULL,
+        startDate DATETIME2 NOT NULL,
+        endDate DATETIME2 NOT NULL,
+        status NVARCHAR(30) NOT NULL,
+
+        CONSTRAINT pk_subscription PRIMARY KEY (id),
+        CONSTRAINT fk_subscription_customer
+            FOREIGN KEY (customerId) REFERENCES dbo.customer(id),
+        CONSTRAINT fk_subscription_package
+            FOREIGN KEY (packageId) REFERENCES dbo.package(id),
+        CONSTRAINT ck_subscription_dates CHECK (endDate >= startDate)
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.invoices', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.invoices (
+        id NVARCHAR(50) NOT NULL,
+        invoiceNumber NVARCHAR(50) NOT NULL,
+        orderId NVARCHAR(50) NOT NULL,
+        totalPaid BIGINT NOT NULL,
+        issuedDate DATETIME2 NOT NULL CONSTRAINT df_invoices_issuedDate DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT pk_invoices PRIMARY KEY (id),
+        CONSTRAINT uq_invoices_invoiceNumber UNIQUE (invoiceNumber),
+        CONSTRAINT uq_invoices_orderId UNIQUE (orderId),
+        CONSTRAINT fk_invoices_orders
+            FOREIGN KEY (orderId) REFERENCES dbo.orders(id),
+        CONSTRAINT ck_invoices_totalPaid CHECK (totalPaid >= 0)
+    );
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'ix_orders_customerId_createdAt'
+      AND object_id = OBJECT_ID(N'dbo.orders')
+)
+    CREATE INDEX ix_orders_customerId_createdAt
+        ON dbo.orders(customerId, createdAt DESC);
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'ix_order_items_orderId'
+      AND object_id = OBJECT_ID(N'dbo.order_items')
+)
+    CREATE INDEX ix_order_items_orderId
+        ON dbo.order_items(orderId);
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'ix_payment_orderId_paymentStatus'
+      AND object_id = OBJECT_ID(N'dbo.payment')
+)
+    CREATE INDEX ix_payment_orderId_paymentStatus
+        ON dbo.payment(orderId, paymentStatus);
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'ix_subscription_customerId_status_endDate'
+      AND object_id = OBJECT_ID(N'dbo.subscription')
+)
+    CREATE INDEX ix_subscription_customerId_status_endDate
+        ON dbo.subscription(customerId, status, endDate);
 GO

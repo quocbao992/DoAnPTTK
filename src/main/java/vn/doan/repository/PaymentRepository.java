@@ -6,9 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.doan.domain.Payment;
+import java.time.LocalDateTime;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository 
 public class PaymentRepository{
@@ -26,6 +26,23 @@ public class PaymentRepository{
     );
 
     public int save(Payment payment){
-        
+        String sql = "INSERT INTO payment(id, orderId, totalAmount, paymentMethod, paymentStatus, paymentDate) VALUES (?, ?, ?, ?, ?, ?)";
+        return jdbcTemplate.update(sql,
+        payment.getId(),
+        payment.getOrderId(),
+        payment.getTotalAmount(),
+        payment.getPaymentMethod(),
+        payment.getPaymentStatus(),
+        payment.getPaymentDate());
+    }
+
+    public List<Payment> findByOrderId(String orderId){
+        String sql = "SELECT * FROM payment WHERE orderId = ?";
+        return jdbcTemplate.query(sql, paymentRowMapper, orderId);
+    }
+
+    public List<Payment> findByPaymentStatus(String paymentStatus){
+        String sql = "SELECT * FROM payment WHERE paymentStatus = ?";
+        return jdbcTemplate.query(sql, paymentRowMapper, paymentStatus);
     }
 }

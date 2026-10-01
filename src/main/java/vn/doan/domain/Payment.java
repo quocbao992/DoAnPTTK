@@ -1,4 +1,4 @@
-package domain;
+package vn.doan.domain;
 
 import java.time.LocalDateTime;
 

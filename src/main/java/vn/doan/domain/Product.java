@@ -1,9 +1,9 @@
-package domain;
+package vn.doan.domain;
 
 public class Product {
     private String id;
     private String name;
-    private long pice;
+    private long price;
     private long stockQuantity;
     private String description;
     private String imageUrl;
@@ -11,10 +11,10 @@ public class Product {
     public Product() {
     }
 
-    public Product(String id, String name, long pice, long stockQuantity, String description, String imageUrl) {
+    public Product(String id, String name, long price, long stockQuantity, String description, String imageUrl) {
         this.id = id;
         this.name = name;
-        this.pice = pice;
+        this.price = price;
         this.stockQuantity = stockQuantity;
         this.description = description;
         this.imageUrl = imageUrl;
@@ -36,12 +36,12 @@ public class Product {
         this.name = name;
     }
 
-    public long getPice() {
-        return pice;
+    public long getPrice() {
+        return price;
     }
 
-    public void setPice(long pice) {
-        this.pice = pice;
+    public void setPice(long price) {
+        this.price = price;
     }
 
     public long getStockQuantity() {

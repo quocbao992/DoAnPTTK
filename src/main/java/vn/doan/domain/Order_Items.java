@@ -1,9 +1,9 @@
-package domain;
+package vn.doan.domain;
 
-@Entity
+
 
 public class Order_Items {
-    @Column
+
     private String id;
     private String orderId;
     private String packageId;
