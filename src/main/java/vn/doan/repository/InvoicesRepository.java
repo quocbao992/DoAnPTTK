@@ -6,17 +6,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.doan.domain.Invoices;
-import java.time.LocalDateTime;
 
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Repository 
-public class InvoicesRepository{
+public class InvoicesRepository {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    public final RowMapper<Invoices> invoicesRowMapper = (rs, rowNum) -> new Invoices (
+    private final RowMapper<Invoices> invoicesRowMapper = (rs, rowNum) -> new Invoices(
         rs.getString("id"),
         rs.getString("invoiceNumber"),
         rs.getString("orderId"),
@@ -24,24 +24,34 @@ public class InvoicesRepository{
         rs.getObject("issuedDate", LocalDateTime.class)
     );
     
-    public int save(Invoices invoices){
+    public int save(Invoices invoices) {
         String sql = "INSERT INTO invoices(id, invoiceNumber, orderId, totalPaid, issuedDate) VALUES (?, ?, ?, ?, ?)";
         return jdbcTemplate.update(sql,
-        invoices.getId(),
-        invoices.getInvoiceNumber(),
-        invoices.getOrderId(),
-        invoices.getTotalPaid(),
-        invoices.getIssuedDate()
+            invoices.getId(),
+            invoices.getInvoiceNumber(),
+            invoices.getOrderId(),
+            invoices.getTotalPaid(),
+            invoices.getIssuedDate()
         );
     }
 
-    public List<Invoices> findByOrderId(String orderId){
-        String sql = "SELECT * FROM invoices WHERE orderId = ? ";
-        return jdbcTemplate.query(sql, invoicesRowMapper, orderId);
+    public Optional<Invoices> findByOrderId(String orderId) {
+        String sql = "SELECT * FROM invoices WHERE orderId = ?";
+        try {
+            Invoices invoice = jdbcTemplate.queryForObject(sql, invoicesRowMapper, orderId);
+            return Optional.ofNullable(invoice);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
     }
 
-    public List<Invoices> findByInvoicesNumber(String invoiceNumber){
+    public Optional<Invoices> findByInvoiceNumber(String invoiceNumber) {
         String sql = "SELECT * FROM invoices WHERE invoiceNumber = ?";
-        return jdbcTemplate.query(sql, invoicesRowMapper, invoiceNumber);
+        try {
+            Invoices invoice = jdbcTemplate.queryForObject(sql, invoicesRowMapper, invoiceNumber);
+            return Optional.ofNullable(invoice);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
     }
 }
