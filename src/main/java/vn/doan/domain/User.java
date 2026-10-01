@@ -23,8 +23,8 @@ public class User {
         this.updatedAt = updatedAt;
     }
 
-    public User() {}
-
+    public User() {
+    }
 
     public String getId() {
         return id;
