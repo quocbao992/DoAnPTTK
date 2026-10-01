@@ -40,8 +40,8 @@ public class Product {
         return price;
     }
 
-    public void setPice(long pice) {
-        this.price = pice;
+    public void setPice(long price) {
+        this.price = price;
     }
 
     public long getStockQuantity() {
