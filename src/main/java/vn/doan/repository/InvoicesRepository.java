@@ -9,6 +9,7 @@ import vn.doan.domain.Invoices;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+@SuppressWarnings("null")
 
 @Repository 
 public class InvoicesRepository {

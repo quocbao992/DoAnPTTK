@@ -1,12 +1,15 @@
 package vn.doan.service;
 
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.UserRepo;
@@ -15,37 +18,36 @@ import vn.doan.domain.User;
 
 @Service 
 public class UserService {
-    @Autowired 
-    private UserRepo userRepo;
-    @Autowired 
-    private CustomerRepo customerRepo;
-    @Autowired 
-    private PasswordEncoder passwordEncoder;
-    @Autowired 
-    private User user;
-    
+    private final UserRepo userRepo;
+    private final CustomerRepo customerRepo;
+    private final PasswordEncoder passwordEncoder;
+
+    public UserService(UserRepo userRepo, CustomerRepo customerRepo, PasswordEncoder passwordEncoder) {
+        this.userRepo = userRepo;
+        this.customerRepo = customerRepo;
+        this.passwordEncoder = passwordEncoder;
+    }
+    @Transactional
     public void registerUser(String username, String password, String pwConfirm, String name, String dateOfBirth, String phone, String email, boolean gender, String address) {
-        if (password == null || !password.equals(pwConfirm)) {
-            throw new RuntimeException("Mat khau khong trung khop!");
-        }
+        validateNewPassword(password, pwConfirm);
 
         if (userRepo.existsByUsername(username)) {
-            throw new RuntimeException("Ten dang nhap da ton tai!"); 
+            throw new RuntimeException("Tên đăng nhập đã tồn tại!");
         }
         
         if (email != null && !email.trim().isEmpty()) {
             if (userRepo.existsByEmail(email)) {
-                throw new RuntimeException("Email da ton tai!");
+                throw new RuntimeException("Email đã tồn tại!");
             }
         }
 
         if (phone != null && !phone.trim().isEmpty()) {
             if (customerRepo.existsByPhone(phone)) {
-                throw new RuntimeException("So dien thoat da ton tai!");
+                throw new RuntimeException("Số điện thoại đã tồn tại!");
             }
         }
         
-        // Tao 2 doi tuong va luu cac thuoc tinh vao cac doi tuong sau do luu xuong DB
+        // Tạo 2 đối tượng, gán các thuộc tính rồi lưu xuống DB
         User newUser = new User();
 
         String generatedUserId = UUID.randomUUID().toString();
@@ -65,13 +67,14 @@ public class UserService {
         Customer cus = new Customer();
         String generatedCusId = UUID.randomUUID().toString();
         cus.setId(generatedCusId);
+        cus.setUserId(generatedUserId);
         cus.setName(name);
-        cus.setDateOfBirth(null);
+        cus.setDateOfBirth(parseDateOfBirth(dateOfBirth));
         cus.setGender(gender);
         cus.setAddress(address);
         cus.setPhone(phone);
         
-        //Luu ve DB
+        // Lưu vào DB
 
         userRepo.save(newUser);
         customerRepo.save(cus);
@@ -79,37 +82,89 @@ public class UserService {
     }
 
     public User login(String username, String password) {
-        user = userRepo.findByUsername(username).orElseThrow(() -> new RuntimeException("Tai khoan hoac mat khau khong chinh xac!"));
+        User user = userRepo.findByUsername(username).orElseThrow(() -> new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!"));
 
-        // Kiem tra mat khau
+        // Kiểm tra mật khẩu
         boolean isPasswordMatch = passwordEncoder.matches(password, user.getHashPassword());
         if(!isPasswordMatch) {
-            throw new RuntimeException("Tai khoan hoac mat khau khong chinh xac!");
+            throw new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!");
         }
         return user;
     }
 
     public void changePassword(User currentUser, String presentPassword, String newPassword, String newPasswordConfirm) {
-        // Kiem tra null
-        if (newPassword == null || newPassword.trim().isEmpty()) {
-            throw new RuntimeException("Mật khẩu mới không được để trống!");
+        if (currentUser == null) {
+            throw new IllegalArgumentException("Người dùng hiện tại không được để trống!");
         }
-
-        
-        if (!newPassword.equals(newPasswordConfirm)) {
-            throw new RuntimeException("Mat khau xac nhan khong khop!");
-        }
+        validateNewPassword(newPassword, newPasswordConfirm);
 
         boolean isPasswordMatch = passwordEncoder.matches(presentPassword, currentUser.getHashPassword());
         if(!isPasswordMatch) {
-            throw new RuntimeException("Mat khau hien tai khong chinh xac!");
+            throw new RuntimeException("Mật khẩu hiện tại không chính xác!");
         }
-        // Bam mat khau moi
+        // Băm mật khẩu mới
         String encodedPassword = passwordEncoder.encode(newPassword);
 
         userRepo.updatePassword(currentUser.getId(), encodedPassword);
 
         currentUser.setHashPassword(encodedPassword);
 
+    }
+
+    public String recoverUsernameByEmail(String email) {
+        validateEmail(email);
+
+        Optional<User> account = userRepo.findByEmail(email.trim());
+        if (account.isEmpty()) {
+            throw new RuntimeException("Không tìm thấy tài khoản phù hợp với email đã cung cấp!");
+        }
+
+        return account.get().getUsername();
+    }
+
+    @Transactional
+    public void resetForgottenPassword(String username, String email, String newPassword,
+            String newPasswordConfirm) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Tên đăng nhập không được để trống!");
+        }
+        validateEmail(email);
+        validateNewPassword(newPassword, newPasswordConfirm);
+
+        User account = userRepo.findByUsername(username.trim())
+                .orElseThrow(() -> new RuntimeException("Thông tin xác minh tài khoản không chính xác!"));
+        if (account.getEmail() == null || !account.getEmail().equalsIgnoreCase(email.trim())) {
+            throw new RuntimeException("Thông tin xác minh tài khoản không chính xác!");
+        }
+
+        String encodedPassword = passwordEncoder.encode(newPassword);
+        userRepo.updatePassword(account.getId(), encodedPassword);
+        account.setHashPassword(encodedPassword);
+    }
+
+    private void validateNewPassword(String password, String passwordConfirm) {
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Mật khẩu mới không được để trống!");
+        }
+        if (!password.equals(passwordConfirm)) {
+            throw new IllegalArgumentException("Mật khẩu xác nhận không khớp!");
+        }
+    }
+
+    private void validateEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Email không được để trống!");
+        }
+    }
+
+    private LocalDate parseDateOfBirth(String dateOfBirth) {
+        if (dateOfBirth == null || dateOfBirth.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(dateOfBirth.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Ngày sinh phải có định dạng yyyy-MM-dd!", e);
+        }
     }
 }

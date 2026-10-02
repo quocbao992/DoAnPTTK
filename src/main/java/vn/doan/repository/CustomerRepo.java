@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import vn.doan.domain.Customer;
+@SuppressWarnings("null")
 
 @Repository 
 public class CustomerRepo {

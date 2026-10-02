@@ -46,12 +46,12 @@ public class ProductRepository {
     }
 
 
-    public List<Product> findByPriceRange(double min,double max) {
+    public List<Product> findByPriceRange(long min, long max) {
         String sql = "select * from product where price between ? and ?";
         return jdbc.query(sql, pRowMapper,min,max);
     }
 
-    public List<Product> findByStockQuantityGreaterThan(int min) {
+    public List<Product> findByStockQuantityGreaterThan(long min) {
         String sql = "select * from product where stockQuantity > ?";
         return jdbc.query(sql,pRowMapper,min);
     }

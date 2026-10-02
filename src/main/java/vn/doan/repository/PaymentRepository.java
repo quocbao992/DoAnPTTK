@@ -1,7 +1,6 @@
 package vn.doan.repository;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -9,6 +8,7 @@ import vn.doan.domain.Payment;
 import java.time.LocalDateTime;
 
 import java.util.List;
+@SuppressWarnings("null")
 
 @Repository 
 public class PaymentRepository{

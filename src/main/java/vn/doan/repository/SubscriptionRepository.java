@@ -5,15 +5,9 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-<<<<<<< HEAD
 import java.time.LocalDateTime;
 import vn.doan.domain.Subscription;
 
-=======
-import io.micrometer.common.lang.NonNull;
-import vn.doan.domain.Subscription;
-import java.time.LocalDateTime;
->>>>>>> 401284d9433cedeefc8eee9e74ada89f6fe6dc2d
 import java.util.List;
 import java.util.Optional;
 @SuppressWarnings("null")
@@ -22,7 +16,6 @@ public class SubscriptionRepository{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    @NonNull 
     private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
         rs.getString("id"),
         rs.getString("customerId"),
@@ -55,8 +48,7 @@ public class SubscriptionRepository{
 
     public List<Subscription> findExpiringSubscriptions(int days){
         String sql = "SELECT * FROM subscription WHERE status = 'ACTIVE' AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
-<<<<<<< HEAD
-        return jdbcTemplate.query(sql, subscriptionrowMapper, days);
+        return jdbcTemplate.query(sql, subscriptionRowMapper, days);
     }
 
     public int save(Subscription subscription){
@@ -64,12 +56,9 @@ public class SubscriptionRepository{
         return jdbcTemplate.update(sql,
         subscription.getId(),
         subscription.getCustomerId(),
-        subscription.getPakageId(),
+        subscription.getPackageId(),
         subscription.getStartDate(),
         subscription.getEndDate(),
         subscription.getStatus());
-=======
-        return jdbcTemplate.query(sql, subscriptionRowMapper, days);
->>>>>>> 401284d9433cedeefc8eee9e74ada89f6fe6dc2d
     }
 }

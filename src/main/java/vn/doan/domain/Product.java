@@ -40,8 +40,13 @@ public class Product {
         return price;
     }
 
-    public void setPice(long price) {
+    public void setPrice(long price) {
         this.price = price;
+    }
+
+    @Deprecated
+    public void setPice(long price) {
+        setPrice(price);
     }
 
     public long getStockQuantity() {
