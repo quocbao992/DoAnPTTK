@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import vn.doan.domain.User;
-
+@SuppressWarnings("null")
 @Repository 
 public class UserRepo {
     @Autowired 
@@ -24,8 +24,8 @@ public class UserRepo {
         rs.getString("role"),
         rs.getString("email"),
         rs.getString("avatarUrl"),
-        rs.getObject("createAt", LocalDateTime.class),
-        rs.getObject("updateAt", LocalDateTime.class)
+        rs.getObject("createdAt", LocalDateTime.class),
+        rs.getObject("updatedAt", LocalDateTime.class)
     );
 
     public List<User> getAllUserList() {
@@ -44,21 +44,23 @@ public class UserRepo {
     }
 
   public void save(User user) {
-    String sql = "INSERT INTO users (id, username, hash_password, email, avatar_url, role, create_at) " +
-                 "VALUES (?, ?, ?, ?, ?, ?, ?)";
+    String sql = "INSERT INTO users (id, username, hashPassword, email, displayName, avatarUrl, role, createdAt, updatedAt) " +
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
     jdbcTemplate.update(sql,
         user.getId(),
         user.getUsername(),
         user.getHashPassword(),
         user.getEmail(),
+        user.getUsername(),
         user.getAvatarUrl(),
         user.getRole(),
+        LocalDateTime.now(),
         LocalDateTime.now()
     );
     }   
 
     public void update(User user) {
-    String sql = "UPDATE users SET avatar_url = ?, update_at = ? WHERE id = ?";
+    String sql = "UPDATE users SET avatarUrl = ?, updatedAt = ? WHERE id = ?";
     jdbcTemplate.update(sql,
         user.getAvatarUrl(),
         LocalDateTime.now(),

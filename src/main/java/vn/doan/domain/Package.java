@@ -6,16 +6,19 @@ public class Package {
     private String id;
     private long durationInDays;
     private boolean status;
+    private Long price;
+
 
     public Package() {
     }
 
-    public Package(String name, String description, String id, long durationInDays, boolean status) {
+    public Package(String id, String name, String description, long durationInDays, boolean status, long price) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.durationInDays = durationInDays;
         this.status = status;
+        this.price =  price;
     }
 
     public String getName() {
@@ -58,5 +61,12 @@ public class Package {
         this.status = status;
     }
 
+    public Long getPrice() {
+        return price;
+    }
+
+    public void setPrice(Long price) {
+        this.price = price;
+    }
     
 }

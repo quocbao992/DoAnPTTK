@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import vn.doan.domain.Order_Items;
+@SuppressWarnings("null")
 
 @Repository
 public class OrderItemRepository {

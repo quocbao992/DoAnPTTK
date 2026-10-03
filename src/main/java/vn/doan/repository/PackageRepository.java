@@ -46,7 +46,7 @@ public class PackageRepository {
         return jdbc.query(sql,packageRP,status);
     }
 
-    public List<Package> findByDurationRange(int min,int max) {
+    public List<Package> findByDurationRange(long min, long max) {
         String sql = "Select * from package where durationInDays between ? and ? ";
         return jdbc.query(sql,packageRP,min,max);
     }

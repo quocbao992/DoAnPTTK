@@ -81,4 +81,8 @@ public class OrderRepository {
         return jdbcTemplate.queryForList(sql, orderId);
     }
 
+    public void updateTotalAmount(String orderId, long finalTotalAmount){
+        String sql = "UPDATE orders SET totalAmount = ? WHERE id = ?";
+        jdbcTemplate.update(sql, finalTotalAmount, orderId);
+    }
 }

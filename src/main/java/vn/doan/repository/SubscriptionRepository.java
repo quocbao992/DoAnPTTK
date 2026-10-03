@@ -5,9 +5,9 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import io.micrometer.common.lang.NonNull;
-import vn.doan.domain.Subscription;
 import java.time.LocalDateTime;
+import vn.doan.domain.Subscription;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,7 +17,6 @@ public class SubscriptionRepository{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    @NonNull 
     private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
         rs.getString("id"),
         rs.getString("customerId"),
