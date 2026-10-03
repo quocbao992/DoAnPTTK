@@ -11,12 +11,17 @@ import vn.doan.domain.Subscription;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 @SuppressWarnings("null")
 @Repository
 public class SubscriptionRepository{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired 
+    private PackageRepository packageRepository;
+
     private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
         rs.getString("id"),
         rs.getString("customerId"),
@@ -25,6 +30,12 @@ public class SubscriptionRepository{
         rs.getObject("endDate", LocalDateTime.class),
         rs.getString("status")
     );
+
+    public void save(Subscription subscription){
+        String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) " +
+                    "VALUES (?, ?, ?, ?, ?, ?)";
+        jdbcTemplate.update(sql,subscription.getId(), subscription.getCustomerId(), subscription.getPackageId(), subscription.getStartDate(), subscription.getEndDate(), subscription.getStatus());
+    }
 
     public Optional<Subscription> findById(String id){
         String sql = "SELECT * from subscription WHERE id = ? ";
@@ -62,7 +73,7 @@ public class SubscriptionRepository{
     }
 
     public Optional<LocalDateTime> findLastestEndDateByCustomerId(String cusId){
-        String sql = "SELECT MAX(endDate) FROM subscriptons" +
+        String sql = "SELECT MAX(endDate) FROM subscriptions" +
                     "WHERE customerId = ? AND endDate > GETDATE() AND status != 'CANCELLED'";
         java.sql.Timestamp maxTimestamp = jdbcTemplate.queryForObject(sql, java.sql.Timestamp.class, cusId);
 
@@ -71,4 +82,38 @@ public class SubscriptionRepository{
         }
         return Optional.empty();
     }
+
+    public void saveSubscriptionForPackage(String customerId, String packageId) {
+        // Lấy thời hạn số ngày của gói từ DB
+       int durationInDays = packageRepository.getDurationInDaysFromPackage(packageId);
+
+        // Tính toán nối tiếp ngày tập
+        Optional<LocalDateTime> latestEndDate = findLastestEndDateByCustomerId(customerId);
+        LocalDateTime startDate;
+        String status;
+
+        if (latestEndDate.isPresent()) {
+            // Khách đang còn hạn: Nối tiếp ngay sau ngày hết hạn xa nhất
+            startDate = latestEndDate.get();
+            status = "QUEUED"; // Đang chờ đến lượt
+        } else {
+            // Khách chưa có gói hoặc đã hết hạn: Kích hoạt ngay hôm nay
+            startDate = LocalDateTime.now();
+            status = "ACTIVE";
+        }
+
+        LocalDateTime endDate = startDate.plusDays(durationInDays);
+        
+        Subscription subscription = new Subscription();
+        String subscriptionId = UUID.randomUUID().toString();
+        subscription.setId(subscriptionId);
+        subscription.setCustomerId(customerId);
+        subscription.setPackageId(packageId);
+        subscription.setStartDate(startDate);
+        subscription.setEndDate(endDate);
+        subscription.setStatus(status);
+
+        save(subscription);
+  
+}
 }

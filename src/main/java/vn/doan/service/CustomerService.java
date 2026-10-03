@@ -1,24 +1,20 @@
 package vn.doan.service;
 
-import java.time.LocalDateTime;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
+
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.doan.domain.Customer;
-import vn.doan.domain.Order;
-import vn.doan.domain.OrderItem;
 import vn.doan.domain.Subscription;
 import vn.doan.repository.CustomerRepo;
-import vn.doan.repository.OrderItemRepository;
 import vn.doan.repository.OrderRepository;
-import vn.doan.repository.PackageRepository;
 import vn.doan.repository.SubscriptionRepository;
 
 @Service 
@@ -29,10 +25,6 @@ public class CustomerService {
     private SubscriptionRepository subRepo;
     @Autowired
     private OrderRepository orderRepo;
-    @Autowired 
-    private PackageRepository packageRepo;
-    @Autowired 
-    private OrderItemRepository oItemRepository;
 
     //===== Chuc nang danh cho ADMIN=====
 
@@ -116,48 +108,6 @@ public class CustomerService {
         }
         return subRepo.findExpiringSubscriptions(days);
     }
-
-    public void purchasePackage(String userId, String packageId, String paymentMethod){
-        Optional<Customer> currentCus = cusRepo.findByUserId(userId);
-        if (currentCus.isEmpty()) {
-            throw new RuntimeException("Khong tim thay thong tin khach hang!");
-        }
-        Map<String,Object> pkg;
-        try{
-             pkg = packageRepo.getPackageInfo(packageId);
-        } catch (Exception e) {
-            throw new RuntimeException("Goi tap khong ton tai hoac da bi go!");
-        }
-      
-        long price = ((Number) pkg.get("price")).longValue(); 
-        Integer durationInDays = ((Number) pkg.get("durationInDays")).intValue();
-
-        // Tao hoa don 
-        Order newOrder = new Order();
-        String generatedOrderId = UUID.randomUUID().toString();
-        newOrder.setId(generatedOrderId);
-        newOrder.setCreatedAt(LocalDateTime.now());
-        newOrder.setCustomerId(currentCus.get().getId());
-        //newOrder.setTotalAmount(price);
-        newOrder.setStatus("COMPlETED");
-        
-        //Save
-        orderRepo.save(newOrder);
-
-
-        // Tao hoa don chi tiet
-        OrderItem newOrderItems = new OrderItem();
-        String generatedOrderItemsId = UUID.randomUUID().toString();
-        newOrderItems.setId(generatedOrderItemsId);
-        newOrderItems.setOrderId(generatedOrderId);
-        newOrderItems.setPackageId(packageId);
-        newOrderItems.setPrice(price);
-        
-        oItemRepository.savePackage(newOrderItems);
-        
-        // Con tiep 
-    } 
-
     
 
 }
