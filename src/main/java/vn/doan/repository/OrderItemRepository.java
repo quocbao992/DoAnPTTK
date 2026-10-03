@@ -48,6 +48,21 @@ public class OrderItemRepository {
         );
     }
 
+    public int save(OrderItem item) {
+        item.validate();
+        String sql = "INSERT INTO order_items (id, orderId, packageId, productId, quantity, price) " +
+                     "VALUES (?, ?, ?, ?, ?, ?)";
+        return jdbcTemplate.update(
+                sql,
+                item.getId(),
+                item.getOrderId(),
+                item.getPackageId(),
+                item.getProductId(),
+                item.getQuantity(),
+                item.getPrice()
+        );
+    }
+
     public List<OrderItem> findByOrderId(String orderId) {
         String sql = "SELECT * FROM order_items WHERE orderId = ?";
         return jdbcTemplate.query(sql, orderItemRowMapper, orderId);
