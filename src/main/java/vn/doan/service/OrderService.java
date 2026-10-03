@@ -64,6 +64,7 @@ public class OrderService {
         }
 
         orderRepo.updateTotalAmount(generatedOrderId, finalTotalAmount);
+        
 
         return generatedOrderId;
     }
