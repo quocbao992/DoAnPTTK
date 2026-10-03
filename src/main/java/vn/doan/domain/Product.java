@@ -41,6 +41,9 @@ public class Product {
     }
 
     public void setPrice(long price) {
+        if (price < 0) {
+            throw new IllegalArgumentException("Giá sản phẩm không được âm");
+        }
         this.price = price;
     }
 
@@ -54,6 +57,9 @@ public class Product {
     }
 
     public void setStockQuantity(long stockQuantity) {
+        if (stockQuantity < 0) {
+            throw new IllegalArgumentException("Số lượng tồn kho không được âm");
+        }
         this.stockQuantity = stockQuantity;
     }
 
@@ -73,5 +79,53 @@ public class Product {
         this.imageUrl = imageUrl;
     }
 
-    
+    public boolean hasEnoughStock(long quantity) {
+        return quantity > 0 && stockQuantity >= quantity;
+    }
+
+    public boolean isOutOfStock() {
+        return stockQuantity == 0;
+    }
+
+    public void decreaseStock(long quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
+        }
+        if (!hasEnoughStock(quantity)) {
+            throw new IllegalStateException("Không đủ hàng trong kho");
+        }
+
+        stockQuantity -= quantity;
+    }
+
+    public void increaseStock(long quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
+        }
+
+        stockQuantity += quantity;
+    }
+
+    public void changePrice(long newPrice) {
+        if (newPrice < 0) {
+            throw new IllegalArgumentException("Giá không được âm");
+        }
+
+        price = newPrice;
+    }
+
+    public void validate() {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Mã sản phẩm không được để trống");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Tên sản phẩm không được để trống");
+        }
+        if (price < 0) {
+            throw new IllegalArgumentException("Giá sản phẩm không được âm");
+        }
+        if (stockQuantity < 0) {
+            throw new IllegalArgumentException("Số lượng tồn kho không được âm");
+        }
+    }
 }

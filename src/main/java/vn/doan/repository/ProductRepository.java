@@ -75,4 +75,10 @@ public class ProductRepository {
         String sql = "delete from product where id = ?";
         return jdbc.update(sql,id);
     }
+
+    public int decreaseStockIfAvailable(String id, long quantity) {
+        String sql = "update product set stockQuantity = stockQuantity - ? "
+                + "where id = ? and stockQuantity >= ?";
+        return jdbc.update(sql, quantity, id, quantity);
+    }
 }

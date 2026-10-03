@@ -65,11 +65,24 @@ BEGIN
         name NVARCHAR(150) NOT NULL,
         description NVARCHAR(1000) NULL,
         durationInDays BIGINT NOT NULL,
+        price BIGINT NOT NULL,
         status BIT NOT NULL,
 
         CONSTRAINT pk_package PRIMARY KEY (id),
-        CONSTRAINT ck_package_durationInDays CHECK (durationInDays > 0)
+        CONSTRAINT ck_package_durationInDays CHECK (durationInDays > 0),
+        CONSTRAINT ck_package_price CHECK (price >= 0)
     );
+END;
+GO
+
+IF COL_LENGTH(N'dbo.package', N'price') IS NULL
+BEGIN
+    ALTER TABLE dbo.package
+        ADD price BIGINT NOT NULL
+            CONSTRAINT df_package_price DEFAULT 0;
+
+    ALTER TABLE dbo.package
+        ADD CONSTRAINT ck_package_price CHECK (price >= 0);
 END;
 GO
 

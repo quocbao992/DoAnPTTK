@@ -52,7 +52,8 @@ public class SubscriptionRepository{
     }
 
     public int save(Subscription subscription){
-        String sql = "INSERT INTO subscription (id, customerId, pakageId, startDate, endDate, status) VALUES (?, ?, ?, ?, ?, ?)";
+        subscription.validate();
+        String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) VALUES (?, ?, ?, ?, ?, ?)";
         return jdbcTemplate.update(sql,
         subscription.getId(),
         subscription.getCustomerId(),

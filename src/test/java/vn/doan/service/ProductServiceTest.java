@@ -114,6 +114,26 @@ class ProductServiceTest {
         assertEquals(Optional.empty(), productRepository.findByID("SP01"));
     }
 
+    @Test
+    void purchaseProductDecreasesStock() {
+        Product product = productOf("SP01", 100_000, 10);
+        productRepository.products.add(product);
+
+        productService.purchaseProduct("SP01", 3);
+
+        assertEquals(7, product.getStockQuantity());
+    }
+
+    @Test
+    void purchaseProductRejectsInsufficientStock() {
+        Product product = productOf("SP01", 100_000, 2);
+        productRepository.products.add(product);
+
+        assertThrows(IllegalStateException.class,
+                () -> productService.purchaseProduct("SP01", 3));
+        assertEquals(2, product.getStockQuantity());
+    }
+
     private Product productOf(String id, long price, long stockQuantity) {
         return new Product(id, "Áo tập", price, stockQuantity, "Áo thể thao", null);
     }
@@ -166,6 +186,16 @@ class ProductServiceTest {
         public int delete(String id) {
             deleteCount++;
             return products.removeIf(p -> p.getId().equals(id)) ? 1 : 0;
+        }
+
+        @Override
+        public int decreaseStockIfAvailable(String id, long quantity) {
+            Optional<Product> product = findByID(id);
+            if (product.isEmpty() || !product.get().hasEnoughStock(quantity)) {
+                return 0;
+            }
+            product.get().decreaseStock(quantity);
+            return 1;
         }
     }
 }
