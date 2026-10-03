@@ -26,16 +26,26 @@ public class OrderItemRepository {
         return item;
     };
 
-    public int save(Order_Items item) {
+    public int saveProductItem(Order_Items item) {
         String sql = "INSERT INTO order_items (id, order_id, package_id, product_id, quantity, price) " +
-                     "VALUES (?, ?, ?, ?, ?, ?)";
+                     "VALUES (?, ?, Null, ?, ?, ?)";
+        return jdbcTemplate.update(
+                sql,
+                item.getId(),
+                item.getOrderId(),
+                item.getProductId(),
+                item.getQuantity(),
+                item.getPrice()
+        );
+    }
+    public int savePackage(Order_Items item) {
+        String sql = "INSERT INTO order_items (id, order_id, package_id, product_id, quantity, price) " +
+                     "VALUES (?, ?, ?, NUll, 1, ?)";
         return jdbcTemplate.update(
                 sql,
                 item.getId(),
                 item.getOrderId(),
                 item.getPackageId(),
-                item.getProductId(),
-                item.getQuantity(),
                 item.getPrice()
         );
     }

@@ -2,6 +2,7 @@ package vn.doan.repository;
 
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -63,5 +64,11 @@ public class PackageRepository {
     public int delete(String id) {
         String sql = "delete from package where id = ?";
         return jdbc.update(sql,id);
+    }
+
+    // Function lay thong tin package tu Datebase
+    public Map<String,Object> getPackageInfo(String packageId) {
+        String sql = "SELECT id, name, price, durationInDays FROM packages WHERE id = ?";
+        return jdbc.queryForMap(sql, packageId);
     }
 }

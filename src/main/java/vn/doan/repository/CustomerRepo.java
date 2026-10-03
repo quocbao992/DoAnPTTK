@@ -27,7 +27,7 @@ public class CustomerRepo {
         rs.getString("phone")
     );
 
-    public List<Customer> getAllCustomerList() {
+    public List<Customer> findAllCustomers() {
         String sql = "SELECT * FROM customers ORDER BY id DESC";
         return jdbcTemplate.query(sql, cusRowMapper);
     }
@@ -37,6 +37,16 @@ public class CustomerRepo {
         try {
             Customer cus = jdbcTemplate.queryForObject(sql, cusRowMapper, id);
             return Optional.ofNullable(cus);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
+        }
+    }
+
+    public Optional<Customer> findByUserId(String userId) {
+        String sql = "SELECT * FROM customers WHERE userId = ?";
+        try {
+            Customer customer = jdbcTemplate.queryForObject(sql, cusRowMapper, userId);
+            return Optional.ofNullable(customer);
         } catch (EmptyResultDataAccessException e) {
             return Optional.empty();
         }
@@ -57,7 +67,7 @@ public class CustomerRepo {
     }   
 
     public void update(Customer customer) {
-    String sql = "UPDATE customers SET name = ?, date_of_birth = ?, gender = ?, address = ?, phone = ? WHERE id = ?";
+    String sql = "UPDATE customers SET name = ?, dateOfBirth = ?, gender = ?, address = ?, phone = ? WHERE id = ?";
         jdbcTemplate.update(sql,
             customer.getName(),
             customer.getDateOfBirth(),
