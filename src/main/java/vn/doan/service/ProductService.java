@@ -70,6 +70,21 @@ public class ProductService {
         }
         return product;
     }
+    @Transactional
+    public void purchaseProduct(String productId, long quantity) {
+        validateId(productId);
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Số lượng mua phải lớn hơn 0.");
+        }
+
+        int updatedRows = productRepository.decreaseStockIfAvailable(productId, quantity);
+        if (updatedRows == 0) {
+            Product product = productRepository.findByID(productId)
+                    .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + productId));
+            throw new IllegalStateException(
+                    "Sản phẩm " + productId + " không đủ tồn kho. Hiện còn: " + product.getStockQuantity());
+        }
+    }
 
     @Transactional
     public void createProduct(Product product) {
@@ -103,16 +118,7 @@ public class ProductService {
         if (product == null) {
             throw new IllegalArgumentException("Thông tin sản phẩm không được để trống.");
         }
-        validateId(product.getId());
-        if (product.getName() == null || product.getName().isBlank()) {
-            throw new IllegalArgumentException("Tên sản phẩm không được để trống.");
-        }
-        if (product.getPrice() < 0) {
-            throw new IllegalArgumentException("Giá sản phẩm không được âm.");
-        }
-        if (product.getStockQuantity() < 0) {
-            throw new IllegalArgumentException("Số lượng tồn kho không được âm.");
-        }
+        product.validate();
     }
 
     private void validateId(String id) {

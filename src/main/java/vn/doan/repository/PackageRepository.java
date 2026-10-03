@@ -22,6 +22,7 @@ public class PackageRepository {
         rs.getString("name"), 
         rs.getString("description"), 
         rs.getLong("durationInDays"), 
+        rs.getLong("price"),
         rs.getBoolean("status")
     );
 
@@ -52,13 +53,13 @@ public class PackageRepository {
     }
 
     public int save(Package p) {
-        String sql = "Insert into package (id,name,description,durationInDays,status) values(?,?,?,?,?)";
-        return jdbc.update(sql,p.getId(),p.getName(),p.getDescription(),p.getDurationInDays(),p.isStatus());
+        String sql = "Insert into package (id,name,description,durationInDays,price,status) values(?,?,?,?,?,?)";
+        return jdbc.update(sql,p.getId(),p.getName(),p.getDescription(),p.getDurationInDays(),p.getPrice(),p.isStatus());
     }
     
     public int update(Package p) {
-        String sql = "Update package set name = ? ,description = ? ,durationInDays = ? ,status = ? where id = ?";
-        return jdbc.update(sql,p.getName(),p.getDescription(),p.getDurationInDays(),p.isStatus(),p.getId());
+        String sql = "Update package set name = ? ,description = ? ,durationInDays = ? ,price = ? ,status = ? where id = ?";
+        return jdbc.update(sql,p.getName(),p.getDescription(),p.getDurationInDays(),p.getPrice(),p.isStatus(),p.getId());
     }
 
     public int delete(String id) {

@@ -26,6 +26,7 @@ public class PaymentRepository{
     );
 
     public int save(Payment payment){
+        payment.validate();
         String sql = "INSERT INTO payment(id, orderId, totalAmount, paymentMethod, paymentStatus, paymentDate) VALUES (?, ?, ?, ?, ?, ?)";
         return jdbcTemplate.update(sql,
         payment.getId(),

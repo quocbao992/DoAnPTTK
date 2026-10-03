@@ -2,6 +2,7 @@ package vn.doan.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
@@ -104,6 +105,17 @@ class PackageServiceTest {
         packageService.setPackageStatus("P01", false);
 
         assertFalse(existing.isStatus());
+        assertEquals(1, packageRepository.updateCount);
+    }
+
+    @Test
+    void setPackageStatusCanActivatePackage() {
+        Package existing = packageOf("P01", 30, false);
+        packageRepository.packages.add(existing);
+
+        packageService.setPackageStatus("P01", true);
+
+        assertTrue(existing.isActive());
         assertEquals(1, packageRepository.updateCount);
     }
 

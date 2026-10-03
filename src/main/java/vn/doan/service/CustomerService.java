@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.doan.domain.Customer;
 import vn.doan.domain.Order;
-import vn.doan.domain.Order_Items;
+import vn.doan.domain.OrderItem;
 import vn.doan.domain.Subscription;
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.OrderItemRepository;
@@ -146,7 +146,7 @@ public class CustomerService {
 
 
         // Tao hoa don chi tiet
-        Order_Items newOrderItems = new Order_Items();
+        OrderItem newOrderItems = new OrderItem();
         String generatedOrderItemsId = UUID.randomUUID().toString();
         newOrderItems.setId(generatedOrderItemsId);
         newOrderItems.setOrderId(generatedOrderId);

@@ -79,7 +79,11 @@ public class PackageService {
         validateId(id);
         Package p = packageRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy gói có mã: " + id));
-        p.setStatus(status);
+        if(status) {
+            p.activate();
+        } else {
+            p.deactivate();
+        }
         packageRepository.update(p);
     }
 
@@ -96,13 +100,7 @@ public class PackageService {
         if (p == null) {
             throw new IllegalArgumentException("Thông tin gói không được để trống.");
         }
-        validateId(p.getId());
-        if (p.getName() == null || p.getName().isBlank()) {
-            throw new IllegalArgumentException("Tên gói không được để trống.");
-        }
-        if (p.getDurationInDays() <= 0) {
-            throw new IllegalArgumentException("Thời hạn gói phải lớn hơn 0 ngày.");
-        }
+        p.validate();
     }
 
     private void validateId(String id) {
