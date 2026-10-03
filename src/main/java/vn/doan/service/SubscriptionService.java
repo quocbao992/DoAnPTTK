@@ -1,0 +1,79 @@
+package vn.doan.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import vn.doan.domain.Customer;
+import vn.doan.domain.Package;
+import vn.doan.domain.Subscription;
+import vn.doan.repository.CustomerRepo;
+import vn.doan.repository.PackageRepository;
+import vn.doan.repository.SubscriptionRepository;
+
+@Service
+public class SubscriptionService {
+
+    @Autowired
+    private SubscriptionRepository subscriptionRepository;
+
+    @Autowired
+    private CustomerRepo customerRepo;
+
+    @Autowired
+    private PackageRepository packageRepository;
+
+    @Transactional
+    public Subscription activateSubscription(String customerId, String packageId) {
+        Customer customer = customerRepo.findById(customerId)
+                .orElseThrow(() -> new RuntimeException("Customer không tồn tại với id: " + customerId));
+
+        Package pkg = packageRepository.findById(packageId)
+                .orElseThrow(() -> new RuntimeException("Package không tồn tại với id: " + packageId));
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime endDate = pkg.calculateEndDate(now);
+
+        Subscription subscription = new Subscription();
+        subscription.setId(UUID.randomUUID().toString());
+        subscription.setCustomerId(customer.getId());
+        subscription.setPackageId(pkg.getId());
+        subscription.setStartDate(now);
+        subscription.setEndDate(endDate);
+        subscription.setStatus("ACTIVE");
+
+        subscriptionRepository.save(subscription);
+
+        return subscription;
+    }
+
+    @Transactional
+    public Subscription renewSubscription(String subscriptionId, long additionalDays) {
+        Subscription subscription = subscriptionRepository.findById(subscriptionId)
+                .orElseThrow(() -> new RuntimeException("Subscription không tồn tại với id: " + subscriptionId));
+
+        subscription.renew(additionalDays);
+        subscriptionRepository.save(subscription);
+
+        return subscription;
+    }
+
+    @Scheduled(cron = "0 0 0 * * ?")
+    @Transactional
+    public void checkAndUpdateExpiredSubscriptions() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Subscription> subscriptions = subscriptionRepository.findExpiringSubscriptions(0);
+
+        for (Subscription subscription : subscriptions) {
+            if (subscription.isExpiredAt(now) && "ACTIVE".equals(subscription.getStatus())) {
+                subscription.expire();
+                subscriptionRepository.save(subscription);
+            }
+        }
+    }
+}           
