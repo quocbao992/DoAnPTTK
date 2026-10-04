@@ -1,8 +1,6 @@
 package vn.doan.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Order;
@@ -59,11 +57,10 @@ public class OrderService {
 
     @Transactional
     public void cancelOrder(String orderId, String reason) {
-        Order order = getOrderDetails(orderId);
-        if (order == null) {
-            throw new IllegalArgumentException("Không tìm thấy đơn hàng có mã: " + orderId);
-        }
-        order.cancel();
+        Order order = getOrderDetails(orderId); 
+        
+        order.cancel(); 
+        orderRepository.save(order);
     }
 
     public Order getOrderDetails(String orderId) {
