@@ -62,4 +62,12 @@ public class SubscriptionRepository{
         subscription.getEndDate(),
         subscription.getStatus());
     }
+
+    public int update(Subscription subscription){
+        String sql = "UPDATE subscription SET startDate = ?, endDate = ?, status = ?";
+        return jdbcTemplate.update(sql,
+        subscription.getStartDate(),
+        subscription.getEndDate(),
+        subscription.getStatus());
+    }
 }
