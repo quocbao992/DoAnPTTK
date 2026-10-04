@@ -48,8 +48,8 @@ public class OrderService {
         
         orderRepository.save(order);
 
-         for (OrderItem item : order.getItems()) {
-         orderItemRepository.save(item);
+        for (OrderItem item : order.getItems()) {
+            orderItemRepository.save(item);
         }
 
         return order;
@@ -74,7 +74,8 @@ public class OrderService {
         
         return order;
     }
+
     private List<OrderItem> findItemsByOrderId(String orderId) {
-    return orderItemRepository.findByOrderId(orderId);
-}
+        return orderItemRepository.findByOrderId(orderId);
+    }
 }
