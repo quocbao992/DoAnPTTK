@@ -8,6 +8,7 @@ import vn.doan.domain.Order;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 @SuppressWarnings("null")
 @Repository
 public class OrderRepository {
@@ -63,7 +64,6 @@ public class OrderRepository {
     }
 
     public List<Order> findByCustomerId(String customerId) {
-    
         String sql = "SELECT * FROM orders WHERE customerId = ? ORDER BY createdAt DESC";
         return restoreItems(jdbcTemplate.query(sql, orderRowMapper, customerId));
     }
@@ -84,5 +84,29 @@ public class OrderRepository {
             order.restoreItems(orderItemRepository.findByOrderId(order.getId()));
         }
         return orders;
+    }
+    //Tim don hang theo id cua cus
+    public List<Map<String, Object>> findOrdersByCustomerId(String customerId) {
+        String sql = "SELECT id, totalAmount, status, paymentMethod, createdAt " +
+                     "FROM orders " +
+                     "WHERE customerId = ? " +
+                     "ORDER BY createdAt DESC";
+        return jdbcTemplate.queryForList(sql, customerId);
+    }
+    // Lay chi tiet don hang tu id 1 don hang
+    public List<Map<String, Object>> findOrderItemsByOrderId(String orderId) {
+        String sql = "SELECT oi.id, oi.quantity, oi.price, " +
+                     "COALESCE(p.name, pkg.name) AS itemName, " +
+                     "CASE WHEN oi.productId IS NOT NULL THEN 'PRODUCT' ELSE 'PACKAGE' END AS itemType " +
+                     "FROM order_items oi " +
+                     "LEFT JOIN products p ON oi.productId = p.id " +
+                     "LEFT JOIN package pkg ON oi.packageId = pkg.id " +
+                     "WHERE oi.orderId = ?";
+        return jdbcTemplate.queryForList(sql, orderId);
+    }
+
+    public void updateTotalAmount(String orderId, long finalTotalAmount){
+        String sql = "UPDATE orders SET totalAmount = ? WHERE id = ?";
+        jdbcTemplate.update(sql, finalTotalAmount, orderId);
     }
 }

@@ -9,6 +9,8 @@ public class Package {
     private long durationInDays;
     private long price;
     private boolean status;
+    
+
 
     public Package() {
     }
@@ -24,6 +26,7 @@ public class Package {
         this.durationInDays = durationInDays;
         this.price = price;
         this.status = status;
+        this.price =  price;
     }
 
     public String getName() {
