@@ -78,6 +78,10 @@ public class OrderRepository {
         return restoreItems(jdbcTemplate.query(
                 sql, orderRowMapper, Timestamp.valueOf(startDate), Timestamp.valueOf(endDate)));
     }
+    public List<Order> findByUserId(String userId){
+        String sql="SELECT * FROM orders WHERE userId = ?";
+        return restoreItems(jdbcTemplate.query(sql, orderRowMapper, userId));
+    }
 
     private List<Order> restoreItems(List<Order> orders) {
         for (Order order : orders) {
