@@ -24,6 +24,30 @@ public class OrderItemRepository {
             rs.getLong("quantity"),
             rs.getLong("price"));
 
+    public int saveProductItem(OrderItem item) {
+        String sql = "INSERT INTO order_items (id, orderId, packageId, productId, quantity, price) " +
+                 "VALUES (?, ?, NULL, ?, ?, ?)";
+        return jdbcTemplate.update(
+                sql,
+                item.getId(),
+                item.getOrderId(),
+                item.getProductId(),
+                item.getQuantity(),
+                item.getPrice()
+        );
+    }
+    public int savePackage(OrderItem item) {
+        String sql = "INSERT INTO order_items (id, orderId, packageId, productId, quantity, price) " +
+                 "VALUES (?, ?, ?, NULL, 1, ?)";
+        return jdbcTemplate.update(
+                sql,
+                item.getId(),
+                item.getOrderId(),
+                item.getPackageId(),
+                item.getPrice()
+        );
+    }
+
     public int save(OrderItem item) {
         item.validate();
         String sql = "INSERT INTO order_items (id, orderId, packageId, productId, quantity, price) " +
@@ -53,4 +77,5 @@ public class OrderItemRepository {
         String sql = "DELETE FROM order_items WHERE orderId = ?";
         return jdbcTemplate.update(sql, orderId);
     }
+
 }
