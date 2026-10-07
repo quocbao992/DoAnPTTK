@@ -12,6 +12,7 @@ import vn.doan.domain.CartItem;
 import vn.doan.domain.Customer;
 import vn.doan.domain.Order;
 import vn.doan.domain.OrderItem;
+import vn.doan.domain.enums.OrderStatus;
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.OrderItemRepository;
 import vn.doan.repository.OrderRepository;
@@ -42,12 +43,12 @@ public class OrderService {
        
 
         //Gan thong tin vao Order
-        String generatedOrderId = UUID.randomUUID().toString();
+        String generatedOrderId = "ORD_"+UUID.randomUUID().toString().substring(0,8);
         Order newOrder = new Order();
         newOrder.setId(generatedOrderId);
         newOrder.setCustomerId(cus.getId());
         newOrder.setTotalAmount(0);
-        newOrder.setStatus("COMPLETED");
+        newOrder.setStatus(OrderStatus.COMPLETED);
         newOrder.setCreatedAt(LocalDateTime.now());
         
         orderRepo.save(newOrder);
@@ -58,7 +59,8 @@ public class OrderService {
         
         for (CartItem item : cart.getItems()) {
             OrderItem newOrderItem = new OrderItem();
-            newOrderItem.setId(UUID.randomUUID().toString());
+            String newOrderItemId = "ORDITEM_"+UUID.randomUUID().toString().substring(0, 8);
+            newOrderItem.setId(newOrderItemId);
             newOrderItem.setOrderId(generatedOrderId); // Gán đúng ID của Order vừa tạo
             newOrderItem.setPrice(item.getPrice());
 
@@ -67,7 +69,7 @@ public class OrderService {
                 orderItemRepository.savePackage(newOrderItem);
                 subRepo.saveSubscriptionForPackage(cus.getId(), item.getId());
 
-                finalTotalAmount += item.getPrice();
+                finalTotalAmount += item.getSubTotal();
                     
             }
             else {
@@ -78,7 +80,7 @@ public class OrderService {
                 productService.getProductForPurchase(item.getId(), item.getQuantity());
 
                 // Nhân với số lượng thực tế
-                finalTotalAmount += (item.getPrice() * item.getQuantity());
+                finalTotalAmount += item.getSubTotal();
             }
         }
 

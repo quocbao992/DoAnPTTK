@@ -20,19 +20,19 @@ public class Cart implements Serializable {
     // 2. Thêm món vào giỏ
     public void addItem(CartItem newItem) {
         for (CartItem item : items) {
-            // Nếu món đã có trong giỏ
-            if (item.getId().equals(newItem.getId()) && item.isPackage() == newItem.isPackage()) {
-                if (item.isPackage()) {
-                    // Nếu là gói tập: Không tăng số lượng (giữ nguyên 1)
+            if (item.isPackage() && newItem.isPackage()) {
+                if (item.getPkg().getId().equals(newItem.getPkg().getId())) {
+                    // Đã có gói tập này trong giỏ -> giữ nguyên số lượng 1
                     return;
-                } else {
-                    // Nếu là sản phẩm: Cộng dồn số lượng
+                }
+            } else if (!item.isPackage() && !newItem.isPackage()) {
+                if (item.getProduct().getId().equals(newItem.getProduct().getId())) {
+                    // Đã có sản phẩm này -> cộng dồn số lượng
                     item.setQuantity(item.getQuantity() + newItem.getQuantity());
                     return;
                 }
             }
         }
-        // Nếu món chưa có trong giỏ thì thêm mới
         items.add(newItem);
     }
 
