@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import vn.doan.domain.Subscription;
+import vn.doan.domain.enums.SubscriptionStatus;
 
 import java.util.List;
 import java.util.Map;
@@ -22,19 +23,25 @@ public class SubscriptionRepository{
     @Autowired 
     private PackageRepository packageRepository;
 
-    private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
-        rs.getString("id"),
-        rs.getString("customerId"),
-        rs.getString("packageId"),
-        rs.getObject("startDate", LocalDateTime.class),
-        rs.getObject("endDate", LocalDateTime.class),
-        rs.getString("status")
-    );
+    private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> {
+        Subscription sub = new Subscription();
+        sub.setId(rs.getString("id"));
+        sub.setCustomerId(rs.getString("customerId"));
+        sub.setPackageId(rs.getString("packageId"));
+        sub.setStartDate(rs.getObject("startDate", LocalDateTime.class));
+        sub.setEndDate(rs.getObject("endDate", LocalDateTime.class));
+
+        String statusStr = rs.getString("status");
+        if (statusStr != null) {
+            sub.setStatus(SubscriptionStatus.valueOf(statusStr));
+        }
+        return sub;
+    };
 
     public void save(Subscription subscription){
         String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) " +
                     "VALUES (?, ?, ?, ?, ?, ?)";
-        jdbcTemplate.update(sql,subscription.getId(), subscription.getCustomerId(), subscription.getPackageId(), subscription.getStartDate(), subscription.getEndDate(), subscription.getStatus());
+        jdbcTemplate.update(sql,subscription.getId(), subscription.getCustomerId(), subscription.getPackageId(), subscription.getStartDate(), subscription.getEndDate(), subscription.getStatus() != null ? subscription.getStatus().name() : SubscriptionStatus.ACTIVE.name());
     }
 
     public Optional<Subscription> findById(String id){
@@ -90,16 +97,16 @@ public class SubscriptionRepository{
         // Tính toán nối tiếp ngày tập
         Optional<LocalDateTime> latestEndDate = findLastestEndDateByCustomerId(customerId);
         LocalDateTime startDate;
-        String status;
+        SubscriptionStatus status;
 
-        if (latestEndDate.isPresent()) {
+       if (latestEndDate.isPresent()) {
             // Khách đang còn hạn: Nối tiếp ngay sau ngày hết hạn xa nhất
             startDate = latestEndDate.get();
-            status = "QUEUED"; // Đang chờ đến lượt
+            status = SubscriptionStatus.QUEUED; // Đang chờ đến lượt
         } else {
             // Khách chưa có gói hoặc đã hết hạn: Kích hoạt ngay hôm nay
             startDate = LocalDateTime.now();
-            status = "ACTIVE";
+            status = SubscriptionStatus.ACTIVE;
         }
 
         LocalDateTime endDate = startDate.plusDays(durationInDays);

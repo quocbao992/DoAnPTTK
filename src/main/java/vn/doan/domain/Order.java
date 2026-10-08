@@ -1,24 +1,24 @@
 package vn.doan.domain;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+
+import vn.doan.domain.enums.OrderStatus;
 
 public class Order {
-    private static final Set<String> VALID_STATUSES = Set.of(
-            "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED");
 
     private String id;
     private String customerId;
     private long totalAmount;
-    private String status;
+    private OrderStatus status = OrderStatus.PENDING; // Gán mặc định khi tạo mới
     private LocalDateTime createdAt;
     private final List<OrderItem> items = new ArrayList<>();
 
     public Order() {
     }
 
-    public Order(String id, String customerId, long totalAmount, String status, LocalDateTime createdAt) {
+    public Order(String id, String customerId, long totalAmount, OrderStatus status, LocalDateTime createdAt) {
         this.id = id;
         this.customerId = customerId;
         this.totalAmount = totalAmount;
@@ -53,13 +53,13 @@ public class Order {
         this.totalAmount = totalAmount;
     }
 
-    public String getStatus() {
-        return status;
+    public OrderStatus getStatus() { 
+        return status; 
     }
 
-    public void setStatus(String status) {
-        if (status == null || !VALID_STATUSES.contains(status)) {
-            throw new IllegalArgumentException("Trạng thái đơn hàng không hợp lệ: " + status);
+    public void setStatus(OrderStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Trạng thái không được để null!");
         }
         this.status = status;
     }
@@ -72,42 +72,38 @@ public class Order {
         this.createdAt = createdAt;
     }
 
-    public void confirm() {
-        if (!"PENDING".equals(status)) {
-            throw new IllegalStateException(
-                    "Chỉ đơn đang chờ mới được xác nhận"
-            );
-        }
+    // --- CÁC PHƯƠNG THỨC CHUYỂN ĐỔI TRẠNG THÁI (ĐÃ SỬA DÙNG ENUM) ---
 
-        status = "CONFIRMED";
+    public void confirm() {
+        if (this.status != OrderStatus.PENDING) {
+            throw new IllegalStateException("Chỉ đơn đang chờ mới được xác nhận");
+        }
+        // Lưu ý: Đảm bảo trong OrderStatus đã có CONFIRMED, nếu chưa thì thêm vào enum
+        this.status = OrderStatus.CONFIRMED;
     }
 
     public void cancel() {
-        if (!"PENDING".equals(status) && !"CONFIRMED".equals(status)) {
-            throw new IllegalStateException(
-                    "Chỉ đơn đang chờ hoặc đã xác nhận mới được hủy"
-            );
+        if (this.status != OrderStatus.PENDING && this.status != OrderStatus.CONFIRMED) {
+            throw new IllegalStateException("Chỉ đơn đang chờ hoặc đã xác nhận mới được hủy");
         }
-
-        status = "CANCELLED";
+        this.status = OrderStatus.CANCELLED;
     }
 
     public void complete() {
-        if (!"CONFIRMED".equals(status)) {
-            throw new IllegalStateException(
-                    "Đơn hàng chưa được xác nhận"
-            );
+        if (this.status != OrderStatus.CONFIRMED && this.status != OrderStatus.PENDING) {
+            throw new IllegalStateException("Đơn hàng chưa đủ điều kiện để hoàn tất");
         }
-
-        status = "COMPLETED";
+        this.status = OrderStatus.COMPLETED;
     }
+
+    // --- QUẢN LÝ DANH SÁCH ORDER ITEM ---
 
     public List<OrderItem> getItems() {
         return List.copyOf(items);
     }
 
     public void addItem(OrderItem item) {
-        if (!"PENDING".equals(status)) {
+        if (this.status != OrderStatus.PENDING) {
             throw new IllegalStateException("Chỉ được thay đổi món khi đơn hàng đang chờ");
         }
         if (item == null) {
@@ -128,7 +124,7 @@ public class Order {
     }
 
     public void removeItem(String itemId) {
-        if (!"PENDING".equals(status)) {
+        if (this.status != OrderStatus.PENDING) {
             throw new IllegalStateException("Chỉ được thay đổi món khi đơn hàng đang chờ");
         }
         if (itemId == null || itemId.isBlank()) {
@@ -174,8 +170,9 @@ public class Order {
         if (customerId == null || customerId.isBlank()) {
             throw new IllegalStateException("Mã khách hàng không được để trống");
         }
-        if (status == null || !VALID_STATUSES.contains(status)) {
-            throw new IllegalStateException("Trạng thái đơn hàng không hợp lệ: " + status);
+        // Vì status là kiểu Enum nên chỉ cần check null, không cần VALID_STATUSES nữa
+        if (status == null) {
+            throw new IllegalStateException("Trạng thái đơn hàng không được để trống");
         }
         if (createdAt == null) {
             throw new IllegalStateException("Ngày tạo đơn không được để trống");
@@ -204,4 +201,3 @@ public class Order {
         totalAmount = calculatedTotal;
     }
 }
-

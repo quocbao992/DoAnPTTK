@@ -1,8 +1,10 @@
 package vn.doan.domain;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
-public class Package {
+public class Package implements Serializable{
+    private static final long serialVersionUID = 1L;
     private String name;
     private String description;
     private String id;

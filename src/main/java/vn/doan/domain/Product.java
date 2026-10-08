@@ -1,12 +1,16 @@
 package vn.doan.domain;
 
-public class Product {
+import java.io.Serializable;
+
+public class Product implements Serializable{
+    private static final long serialVersionUID = 1L;
     private String id;
     private String name;
     private long price;
     private long stockQuantity;
     private String description;
     private String imageUrl;
+
 
     public Product() {
     }
