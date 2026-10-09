@@ -15,6 +15,11 @@ import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.UserRepo;
 import vn.doan.domain.Customer;
 import vn.doan.domain.User;
+import vn.doan.dto.UserResponse;
+import vn.doan.dto.UserRegisterRequest;
+import vn.doan.dto.UserLoginRequest;
+
+
 
 @Service 
 public class UserService {
@@ -27,22 +32,22 @@ public class UserService {
         this.customerRepo = customerRepo;
         this.passwordEncoder = passwordEncoder;
     }
+    
     @Transactional
-    public void registerUser(String username, String password, String pwConfirm, String name, String dateOfBirth, String phone, String email, boolean gender, String address) {
-        validateNewPassword(password, pwConfirm);
+    public UserResponse registerUser(UserRegisterRequest userRequest) {
 
-        if (userRepo.existsByUsername(username)) {
+        if (userRepo.existsByUsername(userRequest.getUsername())) {
             throw new RuntimeException("Tên đăng nhập đã tồn tại!");
         }
         
-        if (email != null && !email.trim().isEmpty()) {
-            if (userRepo.existsByEmail(email)) {
+        if (userRequest.getEmail() != null && !userRequest.getEmail().trim().isEmpty()) {
+            if (userRepo.existsByEmail(userRequest.getEmail())) {
                 throw new RuntimeException("Email đã tồn tại!");
             }
         }
 
-        if (phone != null && !phone.trim().isEmpty()) {
-            if (customerRepo.existsByPhone(phone)) {
+        if (userRequest.getPhone() != null && !userRequest.getPhone().trim().isEmpty()) {
+            if (customerRepo.existsByPhone(userRequest.getPhone())) {
                 throw new RuntimeException("Số điện thoại đã tồn tại!");
             }
         }
@@ -50,14 +55,14 @@ public class UserService {
         // Tạo 2 đối tượng, gán các thuộc tính rồi lưu xuống DB
         User newUser = new User();
 
-        String generatedUserId = UUID.randomUUID().toString();
+        String generatedUserId = "US"+UUID.randomUUID().toString().substring(0,8);
 
         newUser.setId(generatedUserId);
-        newUser.setUsername(username);
-        newUser.setHashPassword(passwordEncoder.encode(password));
+        newUser.setUsername(userRequest.getUsername());
+        newUser.setHashPassword(passwordEncoder.encode(userRequest.getPassword()));
 
         newUser.setRole("CUSTOMER"); 
-        newUser.setEmail(email);
+        newUser.setEmail(userRequest.getEmail());
         newUser.setAvatarUrl(null);
         newUser.setCreatedAt(LocalDateTime.now());
         newUser.setUpdatedAt(null);
@@ -65,31 +70,39 @@ public class UserService {
         
       
         Customer cus = new Customer();
-        String generatedCusId = UUID.randomUUID().toString();
+        String generatedCusId = "CUS"+UUID.randomUUID().toString().substring(0,8);
         cus.setId(generatedCusId);
         cus.setUserId(generatedUserId);
-        cus.setName(name);
-        cus.setDateOfBirth(parseDateOfBirth(dateOfBirth));
-        cus.setGender(gender);
-        cus.setAddress(address);
-        cus.setPhone(phone);
+        cus.setName(userRequest.getName());
+        cus.setDateOfBirth(parseDateOfBirth(null));
+        cus.setGender(userRequest.getGender());
+        cus.setAddress(null);
+        cus.setPhone(userRequest.getPhone());
         
         // Lưu vào DB
 
         userRepo.save(newUser);
         customerRepo.save(cus);
 
+        return new UserResponse(
+            newUser.getId(),
+            newUser.getUsername(),
+            cus.getName(),
+            newUser.getRole()
+        );
     }
 
-    public User login(String username, String password) {
-        User user = userRepo.findByUsername(username).orElseThrow(() -> new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!"));
+    public UserResponse login(UserLoginRequest userLoginRequest) {
+        User user = userRepo.findByUsername(userLoginRequest.getUsername()).orElseThrow(() -> new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!"));
 
         // Kiểm tra mật khẩu
-        boolean isPasswordMatch = passwordEncoder.matches(password, user.getHashPassword());
+        boolean isPasswordMatch = passwordEncoder.matches(userLoginRequest.getPasswork(), user.getHashPassword());
         if(!isPasswordMatch) {
             throw new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!");
         }
-        return user;
+        Optional<Customer> cus = customerRepo.findByUserId(user.getId());
+
+        return new UserResponse(user.getId(), user.getUsername(), cus.get().getName(), user.getRole());
     }
 
     public void changePassword(User currentUser, String presentPassword, String newPassword, String newPasswordConfirm) {
@@ -142,7 +155,7 @@ public class UserService {
         account.setHashPassword(encodedPassword);
     }
 
-    private void validateNewPassword(String password, String passwordConfirm) {
+    public void validateNewPassword(String password, String passwordConfirm) {
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException("Mật khẩu mới không được để trống!");
         }

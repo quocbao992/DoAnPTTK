@@ -1,14 +1,18 @@
 package vn.doan.domain;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
-public class Package {
+public class Package implements Serializable{
+    private static final long serialVersionUID = 1L;
     private String name;
     private String description;
     private String id;
     private long durationInDays;
     private long price;
     private boolean status;
+    
+
 
     public Package() {
     }
@@ -24,6 +28,7 @@ public class Package {
         this.durationInDays = durationInDays;
         this.price = price;
         this.status = status;
+        this.price =  price;
     }
 
     public String getName() {

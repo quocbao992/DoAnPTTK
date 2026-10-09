@@ -1,22 +1,22 @@
 package vn.doan.domain;
+
 import java.time.LocalDateTime;
-import java.util.Set;
+import vn.doan.domain.enums.SubscriptionStatus;
 
 public class Subscription {
-    private static final Set<String> VALID_STATUSES = Set.of("PENDING", "ACTIVE", "EXPIRED", "CANCELLED");
 
     private String id;
     private String customerId;
     private String packageId;
     private LocalDateTime startDate;
     private LocalDateTime endDate;
-    private String status;
+    private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
 
     public Subscription() {
     }
 
     public Subscription(String id, String customerId, String packageId, LocalDateTime startDate, LocalDateTime endDate,
-            String status) {
+            SubscriptionStatus status) {
         this.id = id;
         this.customerId = customerId;
         this.packageId = packageId;
@@ -65,20 +65,20 @@ public class Subscription {
         this.endDate = endDate;
     }
 
-    public String getStatus() {
+    public SubscriptionStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
-        if (status == null || !VALID_STATUSES.contains(status)) {
-            throw new IllegalArgumentException("Trạng thái đăng ký không hợp lệ: " + status);
+    public void setStatus(SubscriptionStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Trạng thái đăng ký không được để null!");
         }
         this.status = status;
     }
 
     public boolean isActiveAt(LocalDateTime time) {
         requireDates(time);
-        return "ACTIVE".equals(status)
+        return this.status == SubscriptionStatus.ACTIVE
                 && !time.isBefore(startDate)
                 && !time.isAfter(endDate);
     }
@@ -92,31 +92,29 @@ public class Subscription {
         if (durationInDays <= 0) {
             throw new IllegalArgumentException("Thời hạn gia hạn phải lớn hơn 0");
         }
-
         if (endDate == null) {
             throw new IllegalStateException("Ngày kết thúc không được để trống");
         }
-        if ("CANCELLED".equals(status)) {
+        if (this.status == SubscriptionStatus.CANCELLED) {
             throw new IllegalStateException("Không thể gia hạn gói đã hủy");
         }
 
         endDate = endDate.plusDays(durationInDays);
-        status = "ACTIVE";
+        status = SubscriptionStatus.ACTIVE;
     }
 
     public void cancel() {
-        if (!"PENDING".equals(status) && !"ACTIVE".equals(status)) {
-            throw new IllegalStateException("Chỉ gói đang chờ hoặc hoạt động mới được hủy");
+        if (this.status != SubscriptionStatus.ACTIVE && this.status != SubscriptionStatus.QUEUED) {
+            throw new IllegalStateException("Chỉ gói đang hoạt động hoặc đang chờ kích hoạt mới được hủy");
         }
-
-        status = "CANCELLED";
+        status = SubscriptionStatus.CANCELLED;
     }
 
     public void expire() {
-        if (!"ACTIVE".equals(status)) {
+        if (this.status != SubscriptionStatus.ACTIVE) {
             throw new IllegalStateException("Chỉ gói đang hoạt động mới được đánh dấu hết hạn");
         }
-        status = "EXPIRED";
+        status = SubscriptionStatus.EXPIRED;
     }
 
     public void validate() {
@@ -129,8 +127,8 @@ public class Subscription {
         if (endDate.isBefore(startDate)) {
             throw new IllegalStateException("Ngày kết thúc không được trước ngày bắt đầu");
         }
-        if (status == null || !VALID_STATUSES.contains(status)) {
-            throw new IllegalStateException("Trạng thái đăng ký không hợp lệ: " + status);
+        if (status == null) {
+            throw new IllegalStateException("Trạng thái đăng ký không hợp lệ: null");
         }
     }
 

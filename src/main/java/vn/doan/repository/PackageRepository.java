@@ -1,15 +1,21 @@
 package vn.doan.repository;
 
 
+
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+
 import vn.doan.domain.Package;
+
 
 @SuppressWarnings("null")
 @Repository 
@@ -65,4 +71,19 @@ public class PackageRepository {
         String sql = "delete from package where id = ?";
         return jdbc.update(sql,id);
     }
+
+    // Function lay thong tin package tu Datebase
+    public Map<String,Object> getPackageInfo(String packageId) {
+        String sql = "SELECT id, name, price, durationInDays FROM packages WHERE id = ?";
+        return jdbc.queryForMap(sql, packageId);
+    }
+
+    public int getDurationInDaysFromPackage(String packageId){
+        String sql = "SELECT durationInDays FROM package WHERE id = ?";
+        return jdbc.queryForObject(sql, Integer.class, packageId);
+    }
+
+    
+
+    
 }

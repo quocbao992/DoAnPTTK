@@ -7,23 +7,42 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import vn.doan.domain.Subscription;
+import vn.doan.domain.enums.SubscriptionStatus;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 @SuppressWarnings("null")
 @Repository
 public class SubscriptionRepository{
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> new Subscription(
-        rs.getString("id"),
-        rs.getString("customerId"),
-        rs.getString("packageId"),
-        rs.getObject("startDate", LocalDateTime.class),
-        rs.getObject("endDate", LocalDateTime.class),
-        rs.getString("status")
-    );
+
+    @Autowired 
+    private PackageRepository packageRepository;
+
+    private final RowMapper<Subscription> subscriptionRowMapper = (rs, rowNum) -> {
+        Subscription sub = new Subscription();
+        sub.setId(rs.getString("id"));
+        sub.setCustomerId(rs.getString("customerId"));
+        sub.setPackageId(rs.getString("packageId"));
+        sub.setStartDate(rs.getObject("startDate", LocalDateTime.class));
+        sub.setEndDate(rs.getObject("endDate", LocalDateTime.class));
+
+        String statusStr = rs.getString("status");
+        if (statusStr != null) {
+            sub.setStatus(SubscriptionStatus.valueOf(statusStr));
+        }
+        return sub;
+    };
+
+    public void save(Subscription subscription){
+        String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) " +
+                    "VALUES (?, ?, ?, ?, ?, ?)";
+        jdbcTemplate.update(sql,subscription.getId(), subscription.getCustomerId(), subscription.getPackageId(), subscription.getStartDate(), subscription.getEndDate(), subscription.getStatus() != null ? subscription.getStatus().name() : SubscriptionStatus.ACTIVE.name());
+    }
 
     public Optional<Subscription> findById(String id){
         String sql = "SELECT * from subscription WHERE id = ? ";
@@ -51,15 +70,57 @@ public class SubscriptionRepository{
         return jdbcTemplate.query(sql, subscriptionRowMapper, days);
     }
 
-    public int save(Subscription subscription){
-        subscription.validate();
-        String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) VALUES (?, ?, ?, ?, ?, ?)";
-        return jdbcTemplate.update(sql,
-        subscription.getId(),
-        subscription.getCustomerId(),
-        subscription.getPackageId(),
-        subscription.getStartDate(),
-        subscription.getEndDate(),
-        subscription.getStatus());
+    public List<Map<String, Object>> findSubscriptionsWithPackageByCustomerId(String cusId){
+        String sql = "SELECT s.id, p.name AS packageName, s.startDate, s.endDate, s.status, p.durationInDays " +
+                     "FROM subscription s " +
+                     "JOIN package p ON s.packageId = p.id " +
+                     "WHERE s.customerId = ? " +
+                     "ORDER BY s.startDate DESC";
+        return jdbcTemplate.queryForList(sql, cusId);
     }
+
+    public Optional<LocalDateTime> findLastestEndDateByCustomerId(String cusId){
+        String sql = "SELECT MAX(endDate) FROM subscriptions" +
+                    "WHERE customerId = ? AND endDate > GETDATE() AND status != 'CANCELLED'";
+        java.sql.Timestamp maxTimestamp = jdbcTemplate.queryForObject(sql, java.sql.Timestamp.class, cusId);
+
+        if (maxTimestamp != null) {
+            return Optional.of(maxTimestamp.toLocalDateTime());
+        }
+        return Optional.empty();
+    }
+
+    public void saveSubscriptionForPackage(String customerId, String packageId) {
+        // Lấy thời hạn số ngày của gói từ DB
+       int durationInDays = packageRepository.getDurationInDaysFromPackage(packageId);
+
+        // Tính toán nối tiếp ngày tập
+        Optional<LocalDateTime> latestEndDate = findLastestEndDateByCustomerId(customerId);
+        LocalDateTime startDate;
+        SubscriptionStatus status;
+
+       if (latestEndDate.isPresent()) {
+            // Khách đang còn hạn: Nối tiếp ngay sau ngày hết hạn xa nhất
+            startDate = latestEndDate.get();
+            status = SubscriptionStatus.QUEUED; // Đang chờ đến lượt
+        } else {
+            // Khách chưa có gói hoặc đã hết hạn: Kích hoạt ngay hôm nay
+            startDate = LocalDateTime.now();
+            status = SubscriptionStatus.ACTIVE;
+        }
+
+        LocalDateTime endDate = startDate.plusDays(durationInDays);
+        
+        Subscription subscription = new Subscription();
+        String subscriptionId = UUID.randomUUID().toString();
+        subscription.setId(subscriptionId);
+        subscription.setCustomerId(customerId);
+        subscription.setPackageId(packageId);
+        subscription.setStartDate(startDate);
+        subscription.setEndDate(endDate);
+        subscription.setStatus(status);
+
+        save(subscription);
+  
+}
 }
