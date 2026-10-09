@@ -3,6 +3,7 @@ package vn.doan.dto;
 public class UserLoginRequest {
     private String username;
     private String passwork;
+
     
     public UserLoginRequest(){}
 

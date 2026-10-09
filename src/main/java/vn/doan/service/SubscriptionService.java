@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Customer;
 import vn.doan.domain.Package;
 import vn.doan.domain.Subscription;
+import vn.doan.domain.enums.SubscriptionStatus;
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.PackageRepository;
 import vn.doan.repository.SubscriptionRepository;
@@ -45,7 +46,7 @@ public class SubscriptionService {
         subscription.setPackageId(pkg.getId());
         subscription.setStartDate(now);
         subscription.setEndDate(endDate);
-        subscription.setStatus("ACTIVE");
+        subscription.setStatus(SubscriptionStatus.ACTIVE);
 
         subscriptionRepository.save(subscription);
 

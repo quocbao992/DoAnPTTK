@@ -1,23 +1,23 @@
 package vn.doan.domain;
 
 import java.time.LocalDateTime;
-import java.util.Set;
+
+import vn.doan.domain.enums.PaymentMethod;
+import vn.doan.domain.enums.PaymentStatus;
 
 public class Payment {
-    private static final Set<String> VALID_METHODS = Set.of("CASH", "BANK_TRANSFER", "CARD");
-    private static final Set<String> VALID_STATUSES = Set.of("PENDING", "PAID", "FAILED", "REFUNDED");
 
     private String id;
     private String orderId;
     private long totalAmount;
-    private String paymentMethod;
-    private String paymentStatus;
+    private PaymentMethod paymentMethod;
+    private PaymentStatus paymentStatus;
     private LocalDateTime paymentDate;
     
     public Payment() {
     }
 
-    public Payment(String id, String orderId, long totalAmount, String paymentMethod, String paymentStatus,
+    public Payment(String id, String orderId, long totalAmount, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
             LocalDateTime paymentDate) {
         this.id = id;
         this.orderId = orderId;
@@ -54,24 +54,29 @@ public class Payment {
         this.totalAmount = totalAmount;
     }
 
-    public String getPaymentMethod() {
+    public PaymentMethod getPaymentMethod() {
         return paymentMethod;
     }
 
-    public void setPaymentMethod(String paymentMethod) {
-        if (paymentMethod == null || !VALID_METHODS.contains(paymentMethod)) {
-            throw new IllegalArgumentException("Phương thức thanh toán không hợp lệ: " + paymentMethod);
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        if (paymentMethod == null) {
+            throw new IllegalArgumentException("Phương thức thanh toán không được để trống");
         }
         this.paymentMethod = paymentMethod;
     }
 
-    public String getPaymentStatus() {
+    public PaymentStatus getPaymentStatus() {
         return paymentStatus;
     }
 
-    public void setPaymentStatus(String paymentStatus) {
-        if (paymentStatus == null || !VALID_STATUSES.contains(paymentStatus)) {
-            throw new IllegalArgumentException("Trạng thái thanh toán không hợp lệ: " + paymentStatus);
+    // Alias getter để khớp với InvoiceService khi gọi p.getStatus()
+    public PaymentStatus getStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(PaymentStatus paymentStatus) {
+        if (paymentStatus == null) {
+            throw new IllegalArgumentException("Trạng thái thanh toán không được để trống");
         }
         this.paymentStatus = paymentStatus;
     }
@@ -85,11 +90,11 @@ public class Payment {
     }
         
     public boolean isPending() {
-        return "PENDING".equals(paymentStatus);
+        return this.paymentStatus == PaymentStatus.PENDING;
     }
 
     public boolean isPaid() {
-        return "PAID".equals(paymentStatus);
+        return this.paymentStatus == PaymentStatus.SUCCESS;
     }
 
     public void markPaid(LocalDateTime paidAt) {
@@ -98,23 +103,19 @@ public class Payment {
         }
 
         if (!isPending()) {
-            throw new IllegalStateException(
-                    "Giao dịch không còn ở trạng thái chờ"
-            );
+            throw new IllegalStateException("Giao dịch không còn ở trạng thái chờ");
         }
 
-        paymentStatus = "PAID";
-        paymentDate = paidAt;
+        this.paymentStatus = PaymentStatus.SUCCESS;
+        this.paymentDate = paidAt;
     }
 
     public void markFailed() {
         if (!isPending()) {
-            throw new IllegalStateException(
-                    "Giao dịch không còn ở trạng thái chờ"
-            );
+            throw new IllegalStateException("Giao dịch không còn ở trạng thái chờ");
         }
 
-        paymentStatus = "FAILED";
+        this.paymentStatus = PaymentStatus.FAILED;
     }
 
     public void validate() {
@@ -123,13 +124,13 @@ public class Payment {
         if (totalAmount < 0) {
             throw new IllegalStateException("Số tiền thanh toán không được âm");
         }
-        if (paymentMethod == null || !VALID_METHODS.contains(paymentMethod)) {
+        if (paymentMethod == null) {
             throw new IllegalStateException("Phương thức thanh toán không hợp lệ: " + paymentMethod);
         }
-        if (paymentStatus == null || !VALID_STATUSES.contains(paymentStatus)) {
+        if (paymentStatus == null) {
             throw new IllegalStateException("Trạng thái thanh toán không hợp lệ: " + paymentStatus);
         }
-        if (("PAID".equals(paymentStatus) || "REFUNDED".equals(paymentStatus)) && paymentDate == null) {
+        if (paymentStatus == PaymentStatus.SUCCESS && paymentDate == null) {
             throw new IllegalStateException("Thanh toán thành công phải có thời gian thanh toán");
         }
     }

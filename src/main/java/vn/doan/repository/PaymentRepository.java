@@ -4,46 +4,67 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+
 import vn.doan.domain.Payment;
+import vn.doan.domain.enums.PaymentMethod;
+import vn.doan.domain.enums.PaymentStatus;
+
 import java.time.LocalDateTime;
-
 import java.util.List;
-@SuppressWarnings("null")
 
+@SuppressWarnings("null")
 @Repository 
-public class PaymentRepository{
+public class PaymentRepository {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private final RowMapper<Payment> paymentRowMapper = (rs, rowNum) -> new Payment (
-        rs.getString("id"),
-        rs.getString("orderId"),
-        rs.getLong("totalAmount"),
-        rs.getString("paymentMethod"),
-        rs.getString("paymentStatus"),
-        rs.getObject("paymentDate", LocalDateTime.class)
-    );
+    private final RowMapper<Payment> paymentRowMapper = (rs, rowNum) -> {
+        Payment payment = new Payment();
+        payment.setId(rs.getString("id"));
+        payment.setOrderId(rs.getString("orderId"));
+        payment.setTotalAmount(rs.getLong("totalAmount"));
 
-    public int save(Payment payment){
+        // Chuyển String từ Database sang Enum an toàn
+        String methodStr = rs.getString("paymentMethod");
+        if (methodStr != null) {
+            payment.setPaymentMethod(PaymentMethod.valueOf(methodStr));
+        }
+
+        String statusStr = rs.getString("paymentStatus");
+        if (statusStr != null) {
+            payment.setPaymentStatus(PaymentStatus.valueOf(statusStr));
+        }
+
+        payment.setPaymentDate(rs.getObject("paymentDate", LocalDateTime.class));
+        return payment;
+    };
+
+    public int save(Payment payment) {
         payment.validate();
         String sql = "INSERT INTO payment(id, orderId, totalAmount, paymentMethod, paymentStatus, paymentDate) VALUES (?, ?, ?, ?, ?, ?)";
-        return jdbcTemplate.update(sql,
-        payment.getId(),
-        payment.getOrderId(),
-        payment.getTotalAmount(),
-        payment.getPaymentMethod(),
-        payment.getPaymentStatus(),
-        payment.getPaymentDate());
+        return jdbcTemplate.update(
+            sql,
+            payment.getId(),
+            payment.getOrderId(),
+            payment.getTotalAmount(),
+            payment.getPaymentMethod() != null ? payment.getPaymentMethod().name() : null,
+            payment.getPaymentStatus() != null ? payment.getPaymentStatus().name() : null,
+            payment.getPaymentDate()
+        );
     }
 
-    public List<Payment> findByOrderId(String orderId){
+    public List<Payment> findByOrderId(String orderId) {
         String sql = "SELECT * FROM payment WHERE orderId = ?";
         return jdbcTemplate.query(sql, paymentRowMapper, orderId);
     }
 
-    public List<Payment> findByPaymentStatus(String paymentStatus){
+    public List<Payment> findByPaymentStatus(PaymentStatus paymentStatus) {
         String sql = "SELECT * FROM payment WHERE paymentStatus = ?";
-        return jdbcTemplate.query(sql, paymentRowMapper, paymentStatus);
+        return jdbcTemplate.query(
+            sql, 
+            paymentRowMapper, 
+            paymentStatus != null ? paymentStatus.name() : null
+        );
     }
 }
