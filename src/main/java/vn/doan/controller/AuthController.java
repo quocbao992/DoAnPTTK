@@ -1,0 +1,50 @@
+package vn.doan.controller;
+
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import vn.doan.service.UserService;
+import vn.doan.dto.UserRegisterRequest;
+import vn.doan.dto.UserResponse;
+import vn.doan.dto.UserLoginRequest;
+
+
+
+@RestController 
+@RequestMapping("/api/auth") 
+public class AuthController {
+    @Autowired
+    private UserService userService; 
+
+    @PostMapping("/signup")
+    public ResponseEntity<?> register(@RequestBody UserRegisterRequest userRequest) {
+        if (userRequest.getUsername() == null || userRequest.getPassword() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message","Ten dang nhap va mat khau khong duoc de trong!"));
+        }
+        UserResponse userResponse = userService.registerUser(userRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(userResponse);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody UserLoginRequest userLoginRequest){
+        if (userLoginRequest.getPasswork() == null || userLoginRequest.getUsername() == null){
+            return ResponseEntity.badRequest().body(Map.of("message", "Ten dang nhap va mat khau khong duoc de trong!"));
+        }
+        UserResponse response = userService.login(userLoginRequest);
+        return ResponseEntity.ok(response);
+    }
+    
+    @PostMapping("/logout")
+    public ResponseEntity<?> logout() {
+        // Phía server stateless không cần can thiệp logic dữ liệu
+        return ResponseEntity.ok(Map.of("message", "Đăng xuất thành công!"));
+    }
+        
+}

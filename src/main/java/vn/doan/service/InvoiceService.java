@@ -20,7 +20,7 @@ public class InvoiceService{
     private InvoicesRepository InvoicesRepository;
 
     @Autowired
-    private PaymentRepository PaymentRepository;
+    private PaymentRepository paymentRepository;
 
     @Transactional
     public Invoices createInvoice(String orderId){

@@ -1,0 +1,19 @@
+package vn.doan.dto;
+
+import java.util.List;
+
+public class CartResponse {
+    private String customerId;
+    private List<CartItemResponse> items;
+    private long totalAmount;
+
+    public CartResponse(String customerId, List<CartItemResponse> items) {
+        this.customerId = customerId;
+        this.items = items;
+        this.totalAmount = items.stream().mapToLong(CartItemResponse::getSubTotal).sum();
+    }
+
+    public String getCustomerId() { return customerId; }
+    public List<CartItemResponse> getItems() { return items; }
+    public long getTotalAmount() { return totalAmount; }
+}

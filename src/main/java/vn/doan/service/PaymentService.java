@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Payment;
 import vn.doan.dto.PaymentCallbackDTO;
 import vn.doan.dto.PaymentResult;
+import vn.doan.repository.InvoicesRepository;
 import vn.doan.repository.PaymentRepository;
 
 import java.time.LocalDateTime;
@@ -19,7 +20,7 @@ public class PaymentService {
     private PaymentRepository paymentRepository;
 
     @Autowired
-    private InvoicesRepository InvoicesRepository;
+    private InvoicesRepository invoicesRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
