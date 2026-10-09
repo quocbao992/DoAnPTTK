@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import vn.doan.service.UserService;
-import vn.doan.dto.UserRegisterRequest;
-import vn.doan.dto.UserResponse;
-import vn.doan.dto.UserLoginRequest;
+import vn.doan.dto.request.UserLoginRequest;
+import vn.doan.dto.request.UserRegisterRequest;
+import vn.doan.dto.response.UserResponse;
 
 
 

@@ -1,4 +1,4 @@
-package vn.doan.dto;
+package vn.doan.dto.response;
 
 public class CartItemResponse {
     private String itemId;
