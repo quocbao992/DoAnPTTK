@@ -11,15 +11,18 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import vn.doan.repository.CustomerRepo;
-import vn.doan.repository.UserRepo;
 import vn.doan.domain.Customer;
 import vn.doan.domain.User;
+<<<<<<< Updated upstream
 import vn.doan.dto.request.UserLoginRequest;
 import vn.doan.dto.request.UserRegisterRequest;
 import vn.doan.dto.response.UserResponse;
 
 
+=======
+import vn.doan.repository.CustomerRepo;
+import vn.doan.repository.UserRepo;
+>>>>>>> Stashed changes
 
 @Service 
 public class UserService {
