@@ -118,4 +118,9 @@ public class OrderRepository {
         String sql = "UPDATE orders SET totalAmount = ? WHERE id = ?";
         jdbcTemplate.update(sql, finalTotalAmount, orderId);
     }
+    // Câu lệnh cập nhật trạng thái đơn hàng theo ID xuống database
+    public void updateOrderStatus(String orderId, String newStatus) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        jdbcTemplate.update(sql, newStatus, orderId);
+    }
 }

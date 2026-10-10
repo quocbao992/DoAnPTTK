@@ -103,4 +103,74 @@ public class OrderController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
+// xem toan bo ds hoa don cho admin
+
+    @GetMapping("/admin/all")
+    public ResponseEntity<?> getAllOrders() {
+        try {
+            List<Order> orders = orderService.getAllOrders(); 
+
+            List<OrderResponse> responseList = new ArrayList<>();
+            for (Order order : orders) {
+                List<OrderItemResponse> itemResponses = order.getItems().stream()
+                        .map(i -> new OrderItemResponse(i.getId(), i.getPackageId(), i.getProductId(), i.getQuantity(), i.getPrice()))
+                        .collect(Collectors.toList());
+
+                responseList.add(new OrderResponse(
+                        order.getId(),
+                        order.getCustomerId(),
+                        order.getTotalAmount(),
+                        order.getStatus(),
+                        order.getCreatedAt(),
+                        itemResponses
+                ));
+            }
+
+            return ResponseEntity.ok(responseList);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+// xem danh sach don mua cua customer
+    @GetMapping("/customer/{customerId}")
+    public ResponseEntity<?> getOrdersByCustomer(@PathVariable String customerId) {
+        try {
+            List<Order> orders = orderService.getOrdersByCustomer(customerId);
+
+            List<OrderResponse> responseList = new ArrayList<>();
+            for (Order order : orders) {
+                List<OrderItemResponse> itemResponses = order.getItems().stream()
+                        .map(i -> new OrderItemResponse(i.getId(), i.getPackageId(), i.getProductId(), i.getQuantity(), i.getPrice()))
+                        .collect(Collectors.toList());
+
+                responseList.add(new OrderResponse(
+                        order.getId(),
+                        order.getCustomerId(),
+                        order.getTotalAmount(),
+                        order.getStatus(),
+                        order.getCreatedAt(),
+                        itemResponses
+                ));
+            }
+
+            return ResponseEntity.ok(responseList);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+    @PutMapping("/admin/{id}/status")
+    public ResponseEntity<?> updateOrderStatus(@PathVariable String id, @RequestBody Map<String, String> body) {
+        try {
+            String newStatus = body.get("status");
+            if (newStatus == null || newStatus.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Trạng thái mới không được để trống!"));
+            }
+
+            orderService.updateOrderStatus(id, newStatus);
+
+            return ResponseEntity.ok(Map.of("message", "Cập nhật trạng thái đơn hàng thành công thành: " + newStatus));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
 }
