@@ -5,8 +5,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Payment;
-import vn.doan.dto.PaymentCallbackDTO;
-import vn.doan.dto.PaymentResult;
+import vn.doan.domain.enums.OrderStatus;
+import vn.doan.domain.enums.PaymentMethod;
+import vn.doan.domain.enums.PaymentStatus;
+import vn.doan.dto.request.PaymentCallbackDTO;
+import vn.doan.dto.response.PaymentResult;
 import vn.doan.repository.PaymentRepository;
 
 import java.time.LocalDateTime;
@@ -19,7 +22,7 @@ public class PaymentService {
     private PaymentRepository paymentRepository;
 
     @Autowired
-    private InvoicesRepository InvoicesRepository;
+    private InvoiceService invoiceService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -41,31 +44,26 @@ public class PaymentService {
     @Transactional
     public PaymentResult handlePaymentCallback(PaymentCallbackDTO callbackData){
         boolean isSuccess = "00".equalsIgnoreCase(callbackData.getResponseCode()) || "SUCCESS".equalsIgnoreCase(callbackData.getResponseCode()) || "PAID".equalsIgnoreCase(callbackData.getResponseCode());
-        String Status = isSuccess ? "PAID" : "FAILED";
+        PaymentStatus status = isSuccess ? PaymentStatus.SUCCESS : PaymentStatus.FAILED;
 
         String rawMethod = callbackData.getPaymentMethod();
-        String normalizedMethod = "BANK_TRANSFER";
+        PaymentMethod paymentMethod = PaymentMethod.BANK_TRANSFER;
 
-        if (rawMethod != null) {
-            String upper = rawMethod.trim().toUpperCase();
-            if ("CASH".equals(upper)) {
-                normalizedMethod = "CASH";
-            } else if ("CARD".equals(upper) || "ATM".equals(upper) || "VISA".equals(upper) || "MASTERCARD".equals(upper)) {
-                normalizedMethod = "CARD";
-            } else {
-                normalizedMethod = "BANK_TRANSFER"; // VNPay, MoMo, QR Code -> BANK_TRANSFER
-            }
+        if (rawMethod != null && rawMethod.trim().toUpperCase().contains("MOMO")) {
+            paymentMethod = PaymentMethod.MOMO;
         }
 
         LocalDateTime paymentTime = callbackData.getPaymentDate() != null 
                 ? callbackData.getPaymentDate() 
                 : LocalDateTime.now();
 
+        long amount = callbackData.getAmount() != null ? callbackData.getAmount() : 0L;
+
         Payment payment = new Payment(
             UUID.randomUUID().toString(),
             callbackData.getOrderId(),
-            callbackData.getAmount(),
-            normalizedMethod,
+            amount,
+            paymentMethod,
             status,
             paymentTime
         );
@@ -75,8 +73,8 @@ public class PaymentService {
         paymentRepository.save(payment);
 
         if (isSuccess) {
-            String updateOrderSql = "UPDATE [order] SET status = 'PAID' WHERE id = ?";
-            jdbcTemplate.update(updateOrderSql, callbackData.getOrderId());
+            String updateOrderSql = "UPDATE orders SET status = ? WHERE id = ?";
+            jdbcTemplate.update(updateOrderSql, OrderStatus.COMPLETED.name(), callbackData.getOrderId());
             subscriptionService.activateSubscriptionByOrderId(callbackData.getOrderId());
             invoiceService.createInvoice(callbackData.getOrderId());
             return new PaymentResult(true, "Thanh toán thành công và đã xuất hóa đơn", callbackData.getOrderId());

@@ -9,6 +9,8 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import vn.doan.domain.enums.OrderStatus;
+
 @SuppressWarnings("null")
 @Repository
 public class OrderRepository {
@@ -24,7 +26,10 @@ public class OrderRepository {
         order.setId(rs.getString("id")); 
         order.setCustomerId(rs.getString("customerId")); 
         order.setTotalAmount(rs.getLong("totalAmount"));
-        order.setStatus(rs.getString("status"));
+        String statusStr = rs.getString("status");
+        if (statusStr != null) {
+            order.setStatus(OrderStatus.valueOf(statusStr));
+        }
         
         Timestamp createdAt = rs.getTimestamp("createdAt"); 
         if (createdAt != null) {
