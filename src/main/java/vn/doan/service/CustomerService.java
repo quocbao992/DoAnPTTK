@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.doan.domain.CartItem;
 import vn.doan.domain.Customer;
 import vn.doan.domain.Subscription;
 import vn.doan.repository.CustomerRepo;
@@ -108,6 +109,8 @@ public class CustomerService {
         }
         return subRepo.findExpiringSubscriptions(days);
     }
+
+    
     
 
 }
