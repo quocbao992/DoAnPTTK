@@ -13,7 +13,6 @@ import vn.doan.domain.Order;
 import vn.doan.domain.OrderItem;
 import vn.doan.domain.enums.OrderStatus;
 import vn.doan.repository.CustomerRepo;
-import vn.doan.repository.OrderItemRepository;
 import vn.doan.repository.OrderRepository;
 import vn.doan.repository.SubscriptionRepository;
 
@@ -26,8 +25,6 @@ public class OrderService {
     private OrderRepository orderRepo;
     @Autowired 
     private SubscriptionRepository subRepo;
-    @Autowired 
-    private OrderItemRepository orderItemRepository;
     @Autowired 
     private ProductService productService;
 
@@ -42,49 +39,35 @@ public class OrderService {
        
 
         //Gan thong tin vao Order
-        String generatedOrderId = "ORD_"+UUID.randomUUID().toString().substring(0,8);
+        String generatedOrderId = "ORD_" + UUID.randomUUID().toString().substring(0, 8);
         Order newOrder = new Order();
         newOrder.setId(generatedOrderId);
         newOrder.setCustomerId(cus.getId());
-        newOrder.setTotalAmount(0);
-        newOrder.setStatus(OrderStatus.COMPLETED);
         newOrder.setCreatedAt(LocalDateTime.now());
-        
-        orderRepo.save(newOrder);
+        newOrder.setStatus(OrderStatus.PENDING);
 
-        //Tin total Amout
-        long finalTotalAmount = 0L;
-
-        
         for (CartItem item : cart.getItems()) {
             OrderItem newOrderItem = new OrderItem();
-            String newOrderItemId = "ORDITEM_"+UUID.randomUUID().toString().substring(0, 8);
+            String newOrderItemId = "ORDITEM_" + UUID.randomUUID().toString().substring(0, 8);
             newOrderItem.setId(newOrderItemId);
-            newOrderItem.setOrderId(generatedOrderId); // Gán đúng ID của Order vừa tạo
+            newOrderItem.setOrderId(generatedOrderId);
             newOrderItem.setPrice(item.getPrice());
 
             if (item.isPackage()) {
                 newOrderItem.setPackageId(item.getId());
-                orderItemRepository.savePackage(newOrderItem);
+                newOrderItem.setQuantity(1);
+                newOrder.addItem(newOrderItem);
                 subRepo.saveSubscriptionForPackage(cus.getId(), item.getId());
-
-                finalTotalAmount += item.getSubTotal();
-                    
-            }
-            else {
-                newOrderItem.setProductId(item.getId()); // Gán đúng vào ProductId
+            } else {
+                newOrderItem.setProductId(item.getId());
                 newOrderItem.setQuantity(item.getQuantity());
-                orderItemRepository.saveProductItem(newOrderItem);
-
+                newOrder.addItem(newOrderItem);
                 productService.getProductForPurchase(item.getId(), item.getQuantity());
-
-                // Nhân với số lượng thực tế
-                finalTotalAmount += item.getSubTotal();
             }
         }
 
-        orderRepo.updateTotalAmount(generatedOrderId, finalTotalAmount);
-        
+        newOrder.setStatus(OrderStatus.COMPLETED);
+        orderRepo.save(newOrder);
 
         return generatedOrderId;
     }

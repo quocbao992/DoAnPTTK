@@ -12,8 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Customer;
 import vn.doan.domain.Package;
 import vn.doan.domain.Subscription;
+import vn.doan.domain.Order;
+import vn.doan.domain.OrderItem;
 import vn.doan.domain.enums.SubscriptionStatus;
 import vn.doan.repository.CustomerRepo;
+import vn.doan.repository.OrderItemRepository;
+import vn.doan.repository.OrderRepository;
 import vn.doan.repository.PackageRepository;
 import vn.doan.repository.SubscriptionRepository;
 
@@ -28,6 +32,12 @@ public class SubscriptionService {
 
     @Autowired
     private PackageRepository packageRepository;
+
+    @Autowired
+    private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
 
     @Transactional
     public Subscription activateSubscription(String customerId, String packageId) {
@@ -64,6 +74,20 @@ public class SubscriptionService {
         return subscription;
     }
 
+    @Transactional
+    public void activateSubscriptionByOrderId(String orderId) {
+        Order order = orderRepository.findById(orderId);
+        if (order == null) {
+            return;
+        }
+        List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+        for (OrderItem item : items) {
+            if (item.getPackageId() != null && !item.getPackageId().isBlank()) {
+                subscriptionRepository.saveSubscriptionForPackage(order.getCustomerId(), item.getPackageId());
+            }
+        }
+    }
+
     @Scheduled(cron = "0 0 0 * * ?")
     @Transactional
     public void checkAndUpdateExpiredSubscriptions() {
@@ -71,7 +95,7 @@ public class SubscriptionService {
         List<Subscription> subscriptions = subscriptionRepository.findExpiringSubscriptions(0);
 
         for (Subscription subscription : subscriptions) {
-            if (subscription.isExpiredAt(now) && "ACTIVE".equals(subscription.getStatus())) {
+            if (subscription.isExpiredAt(now) && subscription.getStatus() == SubscriptionStatus.ACTIVE) {
                 subscription.expire();
                 subscriptionRepository.save(subscription);
             }

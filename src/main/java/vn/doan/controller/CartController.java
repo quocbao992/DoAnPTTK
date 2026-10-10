@@ -14,8 +14,5 @@ public class CartController {
     @Autowired 
     private Cart cart;
     
-    @GetMapping("/{customerId}")
-    public ResponseEntity<?> getCurrentCart(@PathVariable String customerId){
-        cart.getItems();
-    }
+    
 }
