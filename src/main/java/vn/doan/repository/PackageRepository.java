@@ -47,6 +47,11 @@ public class PackageRepository {
         return jdbc.query(sql,packageRP);
     }
 
+    public List<Package> findAllActivePackages() {
+        String sql = "select * from package where status = 1";
+        return jdbc.query(sql,packageRP);
+    }
+
     public List<Package> findByStatus(boolean status) {
         String sql = "Select * from package where status = ?";
         return jdbc.query(sql,packageRP,status);

@@ -38,6 +38,15 @@ public class SubscriptionRepository{
         return sub;
     };
 
+    /*private final RowMapper<SubscriptionResponse> subscriptionResponseRowMapper = (rs, rowNum) -> new SubscriptionResponse(
+            rs.getString("id"),
+            rs.getString("package_name"),
+            rs.getDate("start_date") != null ? rs.getDate("start_date").toLocalDate() : null,
+            rs.getDate("end_date") != null ? rs.getDate("end_date").toLocalDate() : null,
+            SubscriptionStatus.valueOf(rs.getString("status")), // Map Enum an toàn
+            rs.getLong("price")
+    );*/
+
     public void save(Subscription subscription){
         String sql = "INSERT INTO subscription (id, customerId, packageId, startDate, endDate, status) " +
                     "VALUES (?, ?, ?, ?, ?, ?)";
@@ -123,4 +132,14 @@ public class SubscriptionRepository{
         save(subscription);
   
 }
+    public List<Subscription> findByUserId(String userId) {
+        String sql = " SELECT s.id, p.name AS package_name, s.start_date, s.end_date, s.status, p.price "+
+                      "  FROM subscriptions s"+
+                        "JOIN customers c ON s.customer_id = c.id"+
+                        "WHERE c.user_id = ?"+
+                        "ORDER BY s.start_date DESC"+
+                        "JOIN packages p ON s.package_id = p.id ";
+        return jdbcTemplate.query(sql, subscriptionRowMapper, userId);
+    }
+
 }

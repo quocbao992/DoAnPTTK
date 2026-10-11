@@ -1,6 +1,7 @@
 package vn.doan.dto.response;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public class CustomerProfileResponse {
     private String id;
@@ -10,11 +11,14 @@ public class CustomerProfileResponse {
     private LocalDate dateOfBirth;
     private boolean gender;
     private String username;
+    //Them Subscpit
+
+    private List<SubscriptionResponse> subscriptionList;
 
     public CustomerProfileResponse(){}
     
     public CustomerProfileResponse(String id, String name, String phone, String address, LocalDate dateOfBirth,
-            boolean gender, String username) {
+            boolean gender, String username, List<SubscriptionResponse> subscriptionList) {
         this.id = id;
         this.name = name;
         this.phone = phone;
@@ -22,6 +26,7 @@ public class CustomerProfileResponse {
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.username = username;
+        this.subscriptionList = subscriptionList;
     }
     public String getId() {
         return id;
@@ -65,5 +70,7 @@ public class CustomerProfileResponse {
     public void setUsername(String username) {
         this.username = username;
     }
+    public List<SubscriptionResponse> getSubscriptions() 
+    { return subscriptionList; }
     
 }

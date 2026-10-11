@@ -10,22 +10,36 @@ public class Product implements Serializable{
     private long stockQuantity;
     private String description;
     private String imageUrl;
-
+    private boolean status;
 
     public Product() {
     }
 
-    public Product(String id, String name, long price, long stockQuantity, String description, String imageUrl) {
+    public Product(String id, String name, long price, long stockQuantity,
+            String description, String imageUrl, boolean status) {
         this.id = id;
         this.name = name;
         this.price = price;
         this.stockQuantity = stockQuantity;
         this.description = description;
         this.imageUrl = imageUrl;
+        this.status = status;
     }
 
     public String getId() {
         return id;
+    }
+
+    public boolean isStatus() {
+        return status;
+    }
+
+    public void activate() {
+        status = true;
+    }
+
+    public void deactivate() {
+        status = false;
     }
 
     public void setId(String id) {
