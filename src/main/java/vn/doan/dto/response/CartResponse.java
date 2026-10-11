@@ -3,6 +3,8 @@ package vn.doan.dto.response;
 import java.util.Collections;
 import java.util.List;
 
+@SuppressWarnings("null")
+
 public class CartResponse {
     private String customerId;
     private List<CartItemResponse> items;

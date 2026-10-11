@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import vn.doan.domain.Subscription;
 import vn.doan.domain.enums.SubscriptionStatus;
-import vn.doan.dto.response.SubscriptionResponse;
 
 import java.util.List;
 import java.util.Map;

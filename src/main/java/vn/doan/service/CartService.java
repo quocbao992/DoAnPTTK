@@ -84,7 +84,7 @@ public class CartService {
 
             // Tìm thông tin sản phẩm từ DB và tạo CartItem mới
             String productdId = request.getId();
-            Product product = productRepository.findByID(productdId)
+            Product product = productRepository.findActiveByID(productdId)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm với ID: " + request.getId()));
 
             CartItem newItem = new CartItem();
