@@ -83,6 +83,10 @@ public class OrderRepository {
         return restoreItems(jdbcTemplate.query(
                 sql, orderRowMapper, Timestamp.valueOf(startDate), Timestamp.valueOf(endDate)));
     }
+    public List<Order> findByUserId(String userId){
+        String sql="SELECT * FROM orders WHERE userId = ?";
+        return restoreItems(jdbcTemplate.query(sql, orderRowMapper, userId));
+    }
 
     private List<Order> restoreItems(List<Order> orders) {
         for (Order order : orders) {
@@ -113,5 +117,10 @@ public class OrderRepository {
     public void updateTotalAmount(String orderId, long finalTotalAmount){
         String sql = "UPDATE orders SET totalAmount = ? WHERE id = ?";
         jdbcTemplate.update(sql, finalTotalAmount, orderId);
+    }
+    // Câu lệnh cập nhật trạng thái đơn hàng theo ID xuống database
+    public void updateOrderStatus(String orderId, String newStatus) {
+        String sql = "UPDATE orders SET status = ? WHERE id = ?";
+        jdbcTemplate.update(sql, newStatus, orderId);
     }
 }

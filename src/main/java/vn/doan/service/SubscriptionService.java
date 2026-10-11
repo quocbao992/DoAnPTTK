@@ -1,7 +1,9 @@
 package vn.doan.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +22,7 @@ import vn.doan.repository.OrderItemRepository;
 import vn.doan.repository.OrderRepository;
 import vn.doan.repository.PackageRepository;
 import vn.doan.repository.SubscriptionRepository;
+import vn.doan.dto.response.SubscriptionResponse;
 
 @Service
 public class SubscriptionService {
@@ -101,4 +104,31 @@ public class SubscriptionService {
             }
         }
     }
+
+
+    public List<SubscriptionResponse> transSubscriptionToSubResponse(String userId){
+        // 1. Lấy danh sách entity từ repository
+        List<Subscription> subscriptions = subscriptionRepository.findByUserId(userId);
+
+        // 2. Tạo danh sách DTO rỗng
+        List<SubscriptionResponse> subResponses = new ArrayList<>();
+
+        // 3. Duyệt for-each và thêm vào danh sách
+        for (Subscription sub : subscriptions) {
+            Package p = packageRepository.findById(sub.getPackageId()).orElse(null);
+            String packageName = (p != null) ? p.getName() : "Gói tập không xác định";
+            long price = (p != null) ? p.getPrice() : 0L;
+
+            subResponses.add(new SubscriptionResponse(
+                sub.getId(),
+                packageName,
+                sub.getStartDate(), 
+                sub.getEndDate(),
+                sub.getStatus(),
+                price
+            ));
+        }
+        return subResponses;
+    }
+    
 }           
