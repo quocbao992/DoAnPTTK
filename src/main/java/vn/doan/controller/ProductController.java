@@ -1,5 +1,8 @@
 package vn.doan.controller;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -7,54 +10,65 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
+import java.util.List;
 import java.util.Map;
 
 import vn.doan.dto.request.ProductRequest;
+import vn.doan.dto.response.ProductResponse;
 import vn.doan.service.ProductService;
 
 @RestController
 @RequestMapping("/api/product")
 public class ProductController {
-    @Autowired 
-    private ProductService productService;
+    private final ProductService productService;
 
-    @GetMapping
-    public ResponseEntity<?> getAllProduct() {
-        return ResponseEntity.ok(productService.getAllProducts());
+    public ProductController(ProductService productService) {
+        this.productService = productService;
     }
 
-    @GetMapping("/{productid}")
-    public ResponseEntity<?> getProductById(@PathVariable String productid) {
-        return ResponseEntity.ok(productService.getProductById(productid));
+    // cho admin
+    @GetMapping("/admin")
+    public ResponseEntity<List<ProductResponse>> getAllProduct() {
+        return ResponseEntity.ok(productService.getAllProducts());
+    }
+    // cho khach hang
+    @GetMapping 
+    public ResponseEntity<List<ProductResponse>> getAllActiveProduct() {
+        return ResponseEntity.ok(productService.getAllActiveProducts());
+    }
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<ProductResponse> getProductById(@PathVariable String productId) {
+        return ResponseEntity.ok(productService.getProductById(productId));
     }
 
     @GetMapping("/search/{name}")
-    public ResponseEntity<?> getProductByName(@PathVariable String name) {
+    public ResponseEntity<List<ProductResponse>> getProductByName(@PathVariable String name) {
         return ResponseEntity.ok(productService.searchProductsByName(name));
     }
 
     @GetMapping("/stock/{min}")
-    public ResponseEntity<?> getProductWithStock(@PathVariable long min) {
+    public ResponseEntity<List<ProductResponse>> getProductWithStock(@PathVariable long min) {
         return ResponseEntity.ok(productService.getProductsWithStockGreaterThan(min));
     }
 
     @PostMapping("/create")
-    public ResponseEntity<Map<String,String>> createProduct(@RequestBody  ProductRequest pdrequest) {
-        productService.createProduct(pdrequest);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("message","Nhập sản phẩm thành công!"));
+    public ResponseEntity<ProductResponse> createProduct(@RequestBody ProductRequest request) {
+        ProductResponse response = productService.createProduct(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PutMapping("/update/{productid}")
-    public ResponseEntity<Map<String,String>> updateProduct(@PathVariable String productid,@RequestBody ProductRequest request) {
-        productService.updateProduct(productid, request);
-        return ResponseEntity.ok(Map.of("message", "Cập nhật thông tin sản phẩm thành công!"));
+    @PutMapping("/admin/update/{productId}")
+    public ResponseEntity<ProductResponse> updateProduct(
+            @PathVariable String productId,
+            @RequestBody ProductRequest request) {
+        return ResponseEntity.ok(productService.updateProduct(productId, request));
     }
 
-
-
-    
+    @DeleteMapping("/admin/delete/{productId}")
+    public ResponseEntity<Map<String, String>> deleteProduct(@PathVariable String productId) {
+        productService.deleteProduct(productId);
+        return ResponseEntity.ok(Map.of("message", "Ngừng bán sản phẩm thành công!"));
+    }
 }

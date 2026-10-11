@@ -55,7 +55,7 @@ public class PaymentRepository {
     }
 
     public List<Payment> findByOrderId(String orderId) {
-        String sql = "SELECT * FROM payment WHERE orderId = ?";
+        String sql = "SELECT * FROM payment WHERE orderId = ? ORDER BY paymentDate ASC, id ASC";
         return jdbcTemplate.query(sql, paymentRowMapper, orderId);
     }
 

@@ -1,8 +1,8 @@
 package vn.doan.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,52 +21,67 @@ public class ProductService {
         this.productRepository = productRepository;
     }
 
-    public List<Product> getAllProducts() {
-        return productRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProducts() {
+        return convertProductsToResponses(productRepository.findAllActive());
     }
 
-    public Optional<Product> getProductById(String id) {
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllActiveProducts() {
+        return convertProductsToResponses(productRepository.findAll());
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getProductById(String id) {
         validateId(id);
-        return productRepository.findByID(id);
+        Product product = productRepository.findActiveByID(id)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Không tìm thấy sản phẩm đang hoạt động có mã: " + id));
+        return convertProductToResponse(product);
     }
 
-    public List<Product> searchProductsByName(String keyword) {
+    @Transactional(readOnly = true)
+    public List<ProductResponse> searchProductsByName(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             throw new IllegalArgumentException("Từ khóa tìm kiếm không được để trống.");
         }
-        return productRepository.searchByName(keyword.trim());
+        return convertProductsToResponses(productRepository.searchByName(keyword.trim()));
     }
 
-    public List<Product> getProductsByPriceRange(long min, long max) {
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getProductsByPriceRange(long min, long max) {
         if (min < 0 || max < 0) {
             throw new IllegalArgumentException("Giá sản phẩm không được âm.");
         }
         if (min > max) {
             throw new IllegalArgumentException("Giá tối thiểu không được lớn hơn giá tối đa.");
         }
-        return productRepository.findByPriceRange(min, max);
+        return convertProductsToResponses(productRepository.findByPriceRange(min, max));
     }
 
-    public List<Product> getProductsWithStockGreaterThan(long min) {
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getProductsWithStockGreaterThan(long min) {
         if (min < 0) {
             throw new IllegalArgumentException("Số lượng tồn kho tối thiểu không được âm.");
         }
-        return productRepository.findByStockQuantityGreaterThan(min);
+        return convertProductsToResponses(productRepository.findByStockQuantityGreaterThan(min));
     }
 
-    public List<Product> getOutOfStockProducts() {
-        return productRepository.findOutOfStock();
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getOutOfStockProducts() {
+        return convertProductsToResponses(productRepository.findOutOfStock());
     }
 
-    
+    @Transactional(readOnly = true)
     public Product getProductForPurchase(String id, long quantity) {
         validateId(id);
         if (quantity <= 0) {
             throw new IllegalArgumentException("Số lượng mua phải lớn hơn 0.");
         }
 
-        Product product = productRepository.findByID(id)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + id));
+        Product product = productRepository.findActiveByID(id)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Không tìm thấy sản phẩm đang hoạt động có mã: " + id));
         if (product.getStockQuantity() < quantity) {
             throw new IllegalStateException(
                     "Sản phẩm " + id + " không đủ tồn kho. Hiện còn: " + product.getStockQuantity());
@@ -96,12 +111,13 @@ public class ProductService {
         }
         String generatedId = "PROD_" + UUID.randomUUID().toString().substring(0, 8);
         Product product = new Product(
-            generatedId,
-            request.getName(),
-            request.getPrice(),
-            request.getStockQuantity(),
-            request.getDescription(),
-            request.getImageUrl()
+                generatedId,
+                request.getName(),
+                request.getPrice(),
+                request.getStockQuantity(),
+                request.getDescription(),
+                request.getImageUrl(),
+                true
         );
         validateProduct(product);
         if (productRepository.findByID(product.getId()).isPresent()) {
@@ -109,7 +125,7 @@ public class ProductService {
         }
 
         productRepository.save(product);
-        return new ProductResponse(product);
+        return convertProductToResponse(product);
     }
 
 
@@ -131,25 +147,39 @@ public class ProductService {
         validateProduct(product);
         productRepository.update(product);
 
-        return new ProductResponse(product);
-    }
-
-    @Transactional
-    public void updateProduct(Product product) {
-        validateProduct(product);
-        if (productRepository.findByID(product.getId()).isEmpty()) {
-            throw new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + product.getId());
-        }
-        productRepository.update(product);
+        return convertProductToResponse(product);
     }
 
     @Transactional
     public void deleteProduct(String id) {
         validateId(id);
-        if (productRepository.findByID(id).isEmpty()) {
-            throw new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + id);
+        int updatedRows = productRepository.deactivate(id);
+        if (updatedRows == 0) {
+            throw new NoSuchElementException(
+                    "Không tìm thấy sản phẩm hoặc sản phẩm đã ngừng bán: " + id);
         }
-        productRepository.delete(id);
+    }
+
+    private ProductResponse convertProductToResponse(Product product) {
+        return new ProductResponse(
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getStockQuantity(),
+                product.getDescription(),
+                product.getImageUrl(),
+                product.isStatus());
+    }
+
+    private List<ProductResponse> convertProductsToResponses(List<Product> products) {
+        List<ProductResponse> responses = new ArrayList<>();
+
+        for (Product product : products) {
+            ProductResponse response = convertProductToResponse(product);
+            responses.add(response);
+        }
+
+        return responses;
     }
 
     private void validateProduct(Product product) {
