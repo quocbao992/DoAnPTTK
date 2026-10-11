@@ -1,5 +1,4 @@
 package vn.doan.service;
-
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -71,6 +70,19 @@ public class OrderService {
         orderRepo.save(newOrder);
 
         return generatedOrderId;
+    }
+  @Transactional
+    public void updateOrderStatus(String orderId, String newStatus) {
+      
+        Order order = orderRepo.findById(orderId);
+        if (order == null) {
+            throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderId);
+        }
+
+        if (newStatus == null || newStatus.isBlank()) {
+            throw new IllegalArgumentException("Trạng thái mới không được để trống!");
+        }
+        orderRepo.updateOrderStatus(orderId, newStatus);
     }
 
 }
