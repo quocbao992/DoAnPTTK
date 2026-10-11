@@ -52,4 +52,15 @@ public class PaymentController {
             return ResponseEntity.badRequest().body(result);
         }
     }
+
+    // Tra cứu trạng thái thanh toán để Frontend tự reload
+    @GetMapping("/status/{orderId}")
+    public ResponseEntity<?> getPaymentStatus(@PathVariable String orderId) {
+        List<Payment> payments = paymentRepository.findByOrderId(orderId);
+        if (payments.isEmpty()) {
+        return ResponseEntity.ok(Map.of("orderId", orderId, "status", "PENDING"));
+        }
+    // Lấy bản ghi thanh toán mới nhất
+        Payment latest = payments.get(payments.size() - 1);
+        return ResponseEntity.ok(Map.of("orderId", orderId, "status", latest.getPaymentStatus()));
 }
