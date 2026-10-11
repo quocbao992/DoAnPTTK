@@ -180,4 +180,8 @@ public class UserService {
             throw new IllegalArgumentException("Ngày sinh phải có định dạng yyyy-MM-dd!", e);
         }
     }
+
+    public void getProfileById(UserLoginRequest request){
+        
+    }
 }
