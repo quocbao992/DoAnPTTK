@@ -1,8 +1,8 @@
-package vn.doan.dto;
+package vn.doan.dto.request;
 
 import java.util.List;
 
-public class OrderRequest {
+public class CreateOrderRequest {
     private String customerId;
     private List<OrderItemRequest> items;
 
