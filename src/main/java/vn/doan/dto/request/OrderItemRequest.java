@@ -1,4 +1,4 @@
-package vn.doan.dto;
+package vn.doan.dto.request;
 
 public class OrderItemRequest {
     private String packageId;

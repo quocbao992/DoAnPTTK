@@ -1,4 +1,4 @@
-package vn.doan.dto;
+package vn.doan.dto.response;
 
 import java.time.LocalDateTime;
 import java.util.List;
