@@ -1,4 +1,4 @@
-package vn.doan.dto;
+package vn.doan.dto.request;
 
 public class CartItemRequest {
     private String id;       // ID của Package hoặc Product

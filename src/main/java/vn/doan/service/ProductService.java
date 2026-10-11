@@ -3,11 +3,14 @@ package vn.doan.service;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.doan.domain.Product;
+import vn.doan.dto.request.ProductRequest;
+import vn.doan.dto.response.ProductResponse;
 import vn.doan.repository.ProductRepository;
 
 @Service
@@ -87,13 +90,48 @@ public class ProductService {
     }
 
     @Transactional
-    public void createProduct(Product product) {
+    public ProductResponse createProduct(ProductRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Thông tin sản phẩm không được để trống.");
+        }
+        String generatedId = "PROD_" + UUID.randomUUID().toString().substring(0, 8);
+        Product product = new Product(
+            generatedId,
+            request.getName(),
+            request.getPrice(),
+            request.getStockQuantity(),
+            request.getDescription(),
+            request.getImageUrl()
+        );
         validateProduct(product);
         if (productRepository.findByID(product.getId()).isPresent()) {
             throw new IllegalArgumentException("Mã sản phẩm đã tồn tại: " + product.getId());
         }
 
         productRepository.save(product);
+        return new ProductResponse(product);
+    }
+
+
+    @Transactional
+    public ProductResponse updateProduct(String id, ProductRequest request) {
+        validateId(id);
+        if (request == null) {
+            throw new IllegalArgumentException("Thông tin sản phẩm không được để trống.");
+        }
+        Product product = productRepository.findByID(id)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + id));
+
+        product.setName(request.getName());
+        product.setPrice(request.getPrice());
+        product.setStockQuantity(request.getStockQuantity());
+        product.setDescription(request.getDescription());
+        product.setImageUrl(request.getImageUrl());
+
+        validateProduct(product);
+        productRepository.update(product);
+
+        return new ProductResponse(product);
     }
 
     @Transactional

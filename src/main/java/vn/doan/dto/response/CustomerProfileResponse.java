@@ -1,23 +1,39 @@
-package vn.doan.dto;
+package vn.doan.dto.response;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.Flow.Subscription;
 
-public class CustomerUpdateProfileRequest {
+public class CustomerProfileResponse {
+    private String id;
     private String name;
     private String phone;
     private String address;
     private LocalDate dateOfBirth;
     private boolean gender;
+    private String username;
+    //Them Subscpit
 
-    public CustomerUpdateProfileRequest(){}
+    private List<SubscriptionResponse> subscriptionList;
+
+    public CustomerProfileResponse(){}
     
-    public CustomerUpdateProfileRequest(String name, String phone, String address, LocalDate dateOfBirth,
-            boolean gender) {
+    public CustomerProfileResponse(String id, String name, String phone, String address, LocalDate dateOfBirth,
+            boolean gender, String username, List<SubscriptionResponse> subscriptionList) {
+        this.id = id;
         this.name = name;
         this.phone = phone;
         this.address = address;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
+        this.username = username;
+        this.subscriptionList = subscriptionList;
+    }
+    public String getId() {
+        return id;
+    }
+    public void setId(String id) {
+        this.id = id;
     }
     public String getName() {
         return name;
@@ -49,6 +65,13 @@ public class CustomerUpdateProfileRequest {
     public void setGender(boolean gender) {
         this.gender = gender;
     }
-    
+    public String getUsername() {
+        return username;
+    }
+    public void setUsername(String username) {
+        this.username = username;
+    }
+    public List<SubscriptionResponse> getSubscriptions() 
+    { return subscriptionList; }
     
 }

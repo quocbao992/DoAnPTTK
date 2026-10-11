@@ -1,4 +1,4 @@
-package vn.doan.dto;
+package vn.doan.dto.request;
 
 import java.time.LocalDateTime;
 

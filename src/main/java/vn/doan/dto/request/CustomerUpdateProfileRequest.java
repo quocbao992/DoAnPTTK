@@ -1,34 +1,23 @@
-package vn.doan.dto;
+package vn.doan.dto.request;
 
 import java.time.LocalDate;
 
-public class CustomerProfileResponse {
-    private String id;
+public class CustomerUpdateProfileRequest {
     private String name;
     private String phone;
     private String address;
     private LocalDate dateOfBirth;
     private boolean gender;
-    private String username;
-    //Them Subscpit
 
-    public CustomerProfileResponse(){}
+    public CustomerUpdateProfileRequest(){}
     
-    public CustomerProfileResponse(String id, String name, String phone, String address, LocalDate dateOfBirth,
-            boolean gender, String username) {
-        this.id = id;
+    public CustomerUpdateProfileRequest(String name, String phone, String address, LocalDate dateOfBirth,
+            boolean gender) {
         this.name = name;
         this.phone = phone;
         this.address = address;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
-        this.username = username;
-    }
-    public String getId() {
-        return id;
-    }
-    public void setId(String id) {
-        this.id = id;
     }
     public String getName() {
         return name;
@@ -60,11 +49,6 @@ public class CustomerProfileResponse {
     public void setGender(boolean gender) {
         this.gender = gender;
     }
-    public String getUsername() {
-        return username;
-    }
-    public void setUsername(String username) {
-        this.username = username;
-    }
+    
     
 }

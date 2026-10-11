@@ -27,7 +27,7 @@ public class InvoiceService{
         List<Payment> payments = paymentRepository.findByOrderId(orderId);
         long totalPaid = 0;
         for(Payment p : payments){
-            if("SUCCESS".equalsIgnoreCase(p.getStatus())){
+            if(p.getPaymentStatus() == vn.doan.domain.enums.PaymentStatus.SUCCESS){
                 totalPaid += p.getTotalAmount();
             }
         }
