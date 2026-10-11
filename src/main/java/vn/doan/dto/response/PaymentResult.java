@@ -11,7 +11,7 @@ public class PaymentResult{
         this.orderId = orderId;
     }
 
-    public boolean Issuccess() {
+    public boolean isSuccess() {
         return success;
     }
 

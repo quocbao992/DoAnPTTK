@@ -47,7 +47,7 @@ public class OrderRepository {
                 order.getId(),
                 order.getCustomerId(),
                 order.getTotalAmount(),
-                order.getStatus(),
+                order.getStatus().name(),
                 order.getCreatedAt() != null ? Timestamp.valueOf(order.getCreatedAt()) : null
         );
         for (var item : order.getItems()) {
@@ -84,7 +84,8 @@ public class OrderRepository {
                 sql, orderRowMapper, Timestamp.valueOf(startDate), Timestamp.valueOf(endDate)));
     }
     public List<Order> findByUserId(String userId){
-        String sql="SELECT * FROM orders WHERE userId = ?";
+         String sql = "SELECT o.* FROM orders o JOIN customer c ON o.customerId = c.id " +
+                 "WHERE c.userId = ? ORDER BY o.createdAt DESC";
         return restoreItems(jdbcTemplate.query(sql, orderRowMapper, userId));
     }
 
@@ -96,10 +97,8 @@ public class OrderRepository {
     }
     //Tim don hang theo id cua cus
     public List<Map<String, Object>> findOrdersByCustomerId(String customerId) {
-        String sql = "SELECT id, totalAmount, status, paymentMethod, createdAt " +
-                     "FROM orders " +
-                     "WHERE customerId = ? " +
-                     "ORDER BY createdAt DESC";
+       String sql = "SELECT id, totalAmount, status, createdAt FROM orders " +
+             "WHERE customerId = ? ORDER BY createdAt DESC";
         return jdbcTemplate.queryForList(sql, customerId);
     }
     // Lay chi tiet don hang tu id 1 don hang
@@ -108,7 +107,7 @@ public class OrderRepository {
                      "COALESCE(p.name, pkg.name) AS itemName, " +
                      "CASE WHEN oi.productId IS NOT NULL THEN 'PRODUCT' ELSE 'PACKAGE' END AS itemType " +
                      "FROM order_items oi " +
-                     "LEFT JOIN products p ON oi.productId = p.id " +
+                     "LEFT JOIN product p ON oi.productId = p.id " +
                      "LEFT JOIN package pkg ON oi.packageId = pkg.id " +
                      "WHERE oi.orderId = ?";
         return jdbcTemplate.queryForList(sql, orderId);
@@ -119,8 +118,12 @@ public class OrderRepository {
         jdbcTemplate.update(sql, finalTotalAmount, orderId);
     }
     // Câu lệnh cập nhật trạng thái đơn hàng theo ID xuống database
-    public void updateOrderStatus(String orderId, String newStatus) {
-        String sql = "UPDATE orders SET status = ? WHERE id = ?";
-        jdbcTemplate.update(sql, newStatus, orderId);
+    public void updateOrderStatus(String orderId, OrderStatus status) {
+        jdbcTemplate.update("UPDATE orders SET status = ? WHERE id = ?", status.name(), orderId);
     }
+
+    public List<Order> findAll() {
+    return restoreItems(jdbcTemplate.query(
+        "SELECT * FROM orders ORDER BY createdAt DESC", orderRowMapper));
+}
 }

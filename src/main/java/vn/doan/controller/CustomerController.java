@@ -10,12 +10,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.SessionAttribute;
 
-import jakarta.servlet.http.HttpSession;
 import vn.doan.domain.Customer;
 import vn.doan.dto.request.CustomerUpdateProfileRequest;
 import vn.doan.dto.response.CustomerProfileResponse;
@@ -31,8 +31,7 @@ public class CustomerController {
     private CustomerRepo customerRepo;
     
     @GetMapping("/profile")
-    public ResponseEntity<?> getProfile(HttpSession session){
-        String userId = (String) session.getAttribute("CURRENT_USER_ID");
+    public ResponseEntity<?> getProfile(@SessionAttribute("CURRENT_USER_ID") String userId){
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Vui lòng đăng nhập để thực hiện thao tác này!"));
@@ -42,8 +41,7 @@ public class CustomerController {
     }
     
     @PutMapping("/profile")
-    public ResponseEntity<?> updateProfile(HttpSession session, CustomerUpdateProfileRequest update){
-        String userId = (String) session.getAttribute("CURRENT_USER_ID");
+    public ResponseEntity<?> updateProfile(@SessionAttribute("CURRENT_USER_ID") String userId,@RequestBody CustomerUpdateProfileRequest update){
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Vui lòng đăng nhập để thực hiện thao tác này!"));
@@ -62,13 +60,13 @@ public class CustomerController {
     }
 
     @GetMapping("/admin/{id}")
-    public ResponseEntity<?> getCustomerDetails(@PathVariable String userId){
+    public ResponseEntity<?> getCustomerDetails(@PathVariable("id") String userId){
         Optional<Customer> customer = customerService.getCustomerById(userId);
         return ResponseEntity.ok(customer);
     }
 
     @DeleteMapping("/admin/{id}")
-    public ResponseEntity<?> deleteCustomer(@PathVariable String userId){
+    public ResponseEntity<?> deleteCustomer(@PathVariable("id") String userId){
         Optional<Customer> customer = customerRepo.findByUserId(userId);
         customerService.removeCustomer(customer);
         return ResponseEntity.ok(Map.of("message","Xoa thanh cong hoi vien voi UserID: "+ userId));

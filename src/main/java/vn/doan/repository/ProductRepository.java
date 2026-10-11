@@ -81,4 +81,8 @@ public class ProductRepository {
                 + "where id = ? and stockQuantity >= ?";
         return jdbc.update(sql, quantity, id, quantity);
     }
+
+    public int increaseStock(String id, long quantity) {
+    return jdbc.update("update product set stockQuantity = stockQuantity + ? where id = ?", quantity, id);
+    }
 }

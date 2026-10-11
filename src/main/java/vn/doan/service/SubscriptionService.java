@@ -3,6 +3,7 @@ package vn.doan.service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,11 +70,9 @@ public class SubscriptionService {
     @Transactional
     public Subscription renewSubscription(String subscriptionId, long additionalDays) {
         Subscription subscription = subscriptionRepository.findById(subscriptionId)
-                .orElseThrow(() -> new RuntimeException("Subscription không tồn tại với id: " + subscriptionId));
-
-        subscription.renew(additionalDays);
-        subscriptionRepository.save(subscription);
-
+                .orElseThrow(() -> new NoSuchElementException("Subscription khong ton tai: " + subscriptionId));
+            subscription.renew(additionalDays);
+            subscriptionRepository.update(subscription);      
         return subscription;
     }
 
@@ -93,15 +92,14 @@ public class SubscriptionService {
 
     @Scheduled(cron = "0 0 0 * * ?")
     @Transactional
-    public void checkAndUpdateExpiredSubscriptions() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Subscription> subscriptions = subscriptionRepository.findExpiringSubscriptions(0);
-
-        for (Subscription subscription : subscriptions) {
-            if (subscription.isExpiredAt(now) && subscription.getStatus() == SubscriptionStatus.ACTIVE) {
-                subscription.expire();
-                subscriptionRepository.save(subscription);
-            }
+    public void refreshSubscriptionStatuses() {
+        for (Subscription s : subscriptionRepository.findExpiredActiveSubscriptions()) {
+            s.expire();
+            subscriptionRepository.update(s);
+        }
+        for (Subscription s : subscriptionRepository.findQueuedReadyToStart()) {
+            s.setStatus(SubscriptionStatus.ACTIVE);
+            subscriptionRepository.update(s);
         }
     }
 

@@ -74,7 +74,7 @@ public class PackageRepository {
 
     // Function lay thong tin package tu Datebase
     public Map<String,Object> getPackageInfo(String packageId) {
-        String sql = "SELECT id, name, price, durationInDays FROM packages WHERE id = ?";
+        String sql = "SELECT id, name, price, durationInDays FROM package WHERE id = ?";
         return jdbc.queryForMap(sql, packageId);
     }
 
