@@ -4,13 +4,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import vn.doan.dto.PaymentCallbackDTO;
-import vn.doan.dto.PaymentCreateRequest;
-import vn.doan.dto.PaymentResult;
-import vn.doan.dto.PaymentUrlResponse;
+import vn.doan.dto.request.PaymentCallbackDTO;
+import vn.doan.dto.request.PaymentCreateRequest;
+import vn.doan.dto.response.PaymentResult;
+import vn.doan.dto.response.PaymentUrlResponse;
 import vn.doan.service.PaymentService;
+import vn.doan.domain.Payment;
+import vn.doan.domain.enums.PaymentStatus;
 
 import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/payment")
@@ -18,6 +21,7 @@ public class PaymentController {
 
     @Autowired
     private PaymentService paymentService;
+
 
     /**
      * API Tạo link thanh toán
@@ -46,7 +50,7 @@ public class PaymentController {
         }
 
         PaymentResult result = paymentService.handlePaymentCallback(callbackData);
-        if (result.isSuccess()) {
+        if (result.getStatus() == PaymentStatus.SUCCESS) {
             return ResponseEntity.ok(result);
         } else {
             return ResponseEntity.badRequest().body(result);
@@ -56,11 +60,13 @@ public class PaymentController {
     // Tra cứu trạng thái thanh toán để Frontend tự reload
     @GetMapping("/status/{orderId}")
     public ResponseEntity<?> getPaymentStatus(@PathVariable String orderId) {
-        List<Payment> payments = paymentRepository.findByOrderId(orderId);
+        List<Payment> payments = paymentService.findByOrderId(orderId);
         if (payments.isEmpty()) {
-        return ResponseEntity.ok(Map.of("orderId", orderId, "status", "PENDING"));
+            return ResponseEntity.ok(Map.of("orderId", orderId, "status", "PENDING"));
         }
-    // Lấy bản ghi thanh toán mới nhất
+
+        // Lấy bản ghi thanh toán mới nhất
         Payment latest = payments.get(payments.size() - 1);
         return ResponseEntity.ok(Map.of("orderId", orderId, "status", latest.getPaymentStatus()));
+    }
 }

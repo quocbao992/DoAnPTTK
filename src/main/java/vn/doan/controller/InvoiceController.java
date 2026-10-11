@@ -7,13 +7,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import vn.doan.domain.Invoices;
-import vn.doan.dto.InvoiceResponse;
+import vn.doan.dto.response.InvoiceResponse;
 import vn.doan.repository.InvoicesRepository;
 import vn.doan.service.InvoiceService;
 
-import java.util.Map;
 import java.util.Optional;
-
+@SuppressWarnings("null")
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceController {

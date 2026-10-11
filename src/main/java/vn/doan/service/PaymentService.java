@@ -13,6 +13,7 @@ import vn.doan.dto.response.PaymentResult;
 import vn.doan.repository.PaymentRepository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -39,6 +40,15 @@ public class PaymentService {
             return "https://test-payment.momo.vn/v2/gateway/api/create?orderId=" + orderId;
         }
         return "/payment/error";
+    }
+
+    @Transactional(readOnly = true)
+    public List<Payment> findByOrderId(String orderId) {
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException("Mã đơn hàng không được để trống");
+        }
+
+        return paymentRepository.findByOrderId(orderId);
     }
 
     @Transactional
@@ -77,9 +87,11 @@ public class PaymentService {
             jdbcTemplate.update(updateOrderSql, OrderStatus.COMPLETED.name(), callbackData.getOrderId());
             subscriptionService.activateSubscriptionByOrderId(callbackData.getOrderId());
             invoiceService.createInvoice(callbackData.getOrderId());
-            return new PaymentResult(true, "Thanh toán thành công và đã xuất hóa đơn", callbackData.getOrderId());
+            return new PaymentResult(PaymentStatus.SUCCESS,
+                    "Thanh toán thành công và đã xuất hóa đơn", callbackData.getOrderId());
         }
 
-        return new PaymentResult(false, "Giao dịch thanh toán thất bại", callbackData.getOrderId());
+        return new PaymentResult(PaymentStatus.FAILED,
+                "Giao dịch thanh toán thất bại", callbackData.getOrderId());
     }
 }
