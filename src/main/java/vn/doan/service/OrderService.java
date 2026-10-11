@@ -1,5 +1,6 @@
 package vn.doan.service;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,61 @@ public class OrderService {
             throw new IllegalArgumentException("Trạng thái mới không được để trống!");
         }
         orderRepo.updateOrderStatus(orderId, newStatus);
+    }
+    @Transactional
+    public Order createOrder(String customerId, List<OrderItem> items) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Danh sách sản phẩm không được để trống!");
+        }
+
+        String generatedOrderId = "ORD_" + UUID.randomUUID().toString().substring(0, 8);
+        Order newOrder = new Order();
+        newOrder.setId(generatedOrderId);
+        newOrder.setCustomerId(customerId);
+        newOrder.setStatus(OrderStatus.PENDING);
+        newOrder.setCreatedAt(LocalDateTime.now());
+
+        long finalTotalAmount = 0L;
+        for (OrderItem item : items) {
+            String newOrderItemId = "ORDITEM_" + UUID.randomUUID().toString().substring(0, 8);
+            item.setId(newOrderItemId);
+            item.setOrderId(generatedOrderId);
+            newOrder.addItem(item);
+            finalTotalAmount += item.getPrice() * item.getQuantity();
+        }
+
+        newOrder.setTotalAmount(finalTotalAmount);
+        orderRepo.save(newOrder);
+
+        return newOrder;
+    }
+
+    public Order getOrderDetails(String id) {
+        Order order = orderRepo.findById(id);
+        if (order == null) {
+            throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + id);
+        }
+        return order;
+    }
+
+    @Transactional
+    public void cancelOrder(String id, String reason) {
+        Order order = orderRepo.findById(id);
+        if (order == null) {
+            throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + id);
+        }
+        orderRepo.updateOrderStatus(id, OrderStatus.CANCELLED.name());
+    }
+
+    public List<Order> getAllOrders() {
+        return orderRepo.findAll();
+    }
+
+    public List<Order> getOrdersByCustomer(String customerId) {
+        if (customerId == null || customerId.isBlank()) {
+            throw new IllegalArgumentException("Mã khách hàng không được để trống!");
+        }
+        return orderRepo.findByCustomerId(customerId);
     }
 
 }

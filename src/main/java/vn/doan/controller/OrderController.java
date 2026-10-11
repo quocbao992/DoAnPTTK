@@ -6,9 +6,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.doan.domain.Order;
 import vn.doan.domain.OrderItem;
-import vn.doan.dto.CreateOrderRequest;
-import vn.doan.dto.OrderItemResponse;
-import vn.doan.dto.OrderResponse;
+import vn.doan.dto.request.OrderRequest;
+import vn.doan.dto.response.OrderItemResponse;
+import vn.doan.dto.response.OrderResponse;
 import vn.doan.service.OrderService;
 
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ public class OrderController {
 
     // 1. API Tạo đơn hàng mới (POST /api/orders/checkout)
     @PostMapping("/checkout")
-    public ResponseEntity<?> createOrder(@RequestBody CreateOrderRequest request) {
+    public ResponseEntity<?> createOrder(@RequestBody OrderRequest request) {
         try {
             if (request.getCustomerId() == null || request.getCustomerId().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Mã khách hàng không được để trống!"));
