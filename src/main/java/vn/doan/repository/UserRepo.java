@@ -106,7 +106,7 @@ public class UserRepo {
     }
 
     public void updatePassword(String userId, String encodedPassword) {
-    String sql = "UPDATE users SET hashPassword = ?, updateAt = ? WHERE id = ?";
+    String sql = "UPDATE users SET hashPassword = ?, updatedAt = ? WHERE id = ?";
     jdbcTemplate.update(sql, encodedPassword, java.sql.Timestamp.valueOf(java.time.LocalDateTime.now()), userId);
 }
 
