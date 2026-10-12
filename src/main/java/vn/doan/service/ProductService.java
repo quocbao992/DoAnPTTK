@@ -195,4 +195,10 @@ public class ProductService {
         }
     }
 
+    @Transactional
+    public void restoreStock(String productId, long quantity) {
+        validateId(productId);
+        if (quantity <= 0) throw new IllegalArgumentException("So luong hoan kho phai lon hon 0.");
+        productRepository.increaseStock(productId, quantity);
+    }
 }

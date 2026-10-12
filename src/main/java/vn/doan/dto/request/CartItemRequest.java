@@ -1,4 +1,5 @@
 package vn.doan.dto.request;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class CartItemRequest {
     private String id;       // ID của Package hoặc Product
@@ -26,10 +27,11 @@ public class CartItemRequest {
     public void setQuantity(int quantity) {
         this.quantity = quantity;
     }
-
+    @JsonProperty("isPackage")
     public boolean isPackage() {
         return isPackage;
     }
+    @JsonProperty("isPackage")
     public void setPackage(boolean isPackage) {
         this.isPackage = isPackage;
     }

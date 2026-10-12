@@ -88,16 +88,23 @@ public class SubscriptionRepository{
         return jdbcTemplate.queryForList(sql, cusId);
     }
 
-    public Optional<LocalDateTime> findLastestEndDateByCustomerId(String cusId){
-        String sql = "SELECT MAX(endDate) FROM subscriptions" +
-                    "WHERE customerId = ? AND endDate > GETDATE() AND status != 'CANCELLED'";
+    /*public Optional<LocalDateTime> findLastestEndDateByCustomerId(String cusId){
+        String sql = "SELECT MAX(endDate) FROM subscription " +
+                    "WHERE customerId = ? AND endDate > GETDATE() AND status <> 'CANCELLED'";
         java.sql.Timestamp maxTimestamp = jdbcTemplate.queryForObject(sql, java.sql.Timestamp.class, cusId);
 
         if (maxTimestamp != null) {
             return Optional.of(maxTimestamp.toLocalDateTime());
         }
         return Optional.empty();
-    }
+    } */
+
+    public Optional<LocalDateTime> findLastestEndDateByCustomerId(String cusId) {
+        String sql = "SELECT MAX(endDate) FROM subscription " +
+                    "WHERE customerId = ? AND endDate > GETDATE() AND status <> 'CANCELLED'";
+        java.sql.Timestamp ts = jdbcTemplate.queryForObject(sql, java.sql.Timestamp.class, cusId);
+        return Optional.ofNullable(ts).map(java.sql.Timestamp::toLocalDateTime);
+    }   
 
     public void saveSubscriptionForPackage(String customerId, String packageId) {
         // Lấy thời hạn số ngày của gói từ DB
@@ -133,13 +140,31 @@ public class SubscriptionRepository{
   
 }
     public List<Subscription> findByUserId(String userId) {
-        String sql = " SELECT s.id, p.name AS package_name, s.start_date, s.end_date, s.status, p.price "+
-                      "  FROM subscriptions s"+
-                        "JOIN customers c ON s.customer_id = c.id"+
-                        "WHERE c.user_id = ?"+
-                        "ORDER BY s.start_date DESC"+
-                        "JOIN packages p ON s.package_id = p.id ";
-        return jdbcTemplate.query(sql, subscriptionRowMapper, userId);
+    String sql = "SELECT s.* FROM subscription s " +
+                 "JOIN customer c ON s.customerId = c.id " +
+                 "WHERE c.userId = ? ORDER BY s.startDate DESC";
+    return jdbcTemplate.query(sql, subscriptionRowMapper, userId);
+}
+
+    public int update(Subscription s) {
+        String sql = "UPDATE subscription SET startDate = ?, endDate = ?, status = ? WHERE id = ?";
+        return jdbcTemplate.update(sql, s.getStartDate(), s.getEndDate(), s.getStatus().name(), s.getId());
+    }
+
+    public List<Subscription> findExpiredActiveSubscriptions() {
+        String sql = "SELECT * FROM subscription WHERE status = 'ACTIVE' AND endDate < GETDATE()";
+        return jdbcTemplate.query( sql, subscriptionRowMapper);
+    }
+
+    public List<Subscription> findQueuedReadyToStart() {
+        String sql = "SELECT * FROM subscription WHERE status = 'QUEUED' AND startDate <= GETDATE()";
+        return jdbcTemplate.query(sql, subscriptionRowMapper);
+    }
+
+    public List<Subscription> findExpiringByCustomerId(String customerId, int days) {
+        String sql = "SELECT * FROM subscription WHERE customerId = ? AND status = 'ACTIVE' " +
+                "AND endDate BETWEEN GETDATE() AND DATEADD(day, ?, GETDATE())";
+        return jdbcTemplate.query(sql, subscriptionRowMapper, customerId, days);
     }
 
 }
