@@ -121,9 +121,8 @@ public class OrderRepository {
     public void updateOrderStatus(String orderId, OrderStatus status) {
         jdbcTemplate.update("UPDATE orders SET status = ? WHERE id = ?", status.name(), orderId);
     }
-
     public List<Order> findAll() {
-    return restoreItems(jdbcTemplate.query(
-        "SELECT * FROM orders ORDER BY createdAt DESC", orderRowMapper));
+    String sql = "SELECT * FROM orders ORDER BY createdAt DESC";
+    return restoreItems(jdbcTemplate.query(sql, orderRowMapper));
 }
 }
