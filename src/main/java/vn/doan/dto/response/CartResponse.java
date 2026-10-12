@@ -1,6 +1,9 @@
 package vn.doan.dto.response;
 
+import java.util.Collections;
 import java.util.List;
+
+@SuppressWarnings("null")
 
 public class CartResponse {
     private String customerId;
@@ -8,10 +11,10 @@ public class CartResponse {
     private long totalAmount;
 
     public CartResponse(String customerId, List<CartItemResponse> items) {
-        this.customerId = customerId;
-        this.items = items;
-        this.totalAmount = items.stream().mapToLong(CartItemResponse::getSubTotal).sum();
-    }
+    this.customerId = customerId;
+    this.items = (items != null) ? items : Collections.emptyList();
+    this.totalAmount = this.items.stream().mapToLong(CartItemResponse::getSubTotal).sum();
+}
 
     public String getCustomerId() { return customerId; }
     public List<CartItemResponse> getItems() { return items; }

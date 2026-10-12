@@ -73,14 +73,14 @@ public class OrderService {
         return generatedOrderId;
     }
   @Transactional
-    public void updateOrderStatus(String orderId, String newStatus) {
+    public void updateOrderStatus(String orderId, OrderStatus newStatus) {
       
         Order order = orderRepo.findById(orderId);
         if (order == null) {
             throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderId);
         }
 
-        if (newStatus == null || newStatus.isBlank()) {
+        if (newStatus == null) {
             throw new IllegalArgumentException("Trạng thái mới không được để trống!");
         }
         orderRepo.updateOrderStatus(orderId, newStatus);
@@ -127,7 +127,7 @@ public class OrderService {
         if (order == null) {
             throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + id);
         }
-        orderRepo.updateOrderStatus(id, OrderStatus.CANCELLED.name());
+         orderRepo.updateOrderStatus(id, OrderStatus.CANCELLED);
     }
 
     public List<Order> getAllOrders() {

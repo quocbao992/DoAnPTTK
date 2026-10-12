@@ -1,18 +1,20 @@
 package vn.doan.dto.response;
 
+import vn.doan.domain.enums.PaymentStatus;
+
 public class PaymentResult{
-    private boolean success;
+    private PaymentStatus status;
     private String message;
     private String orderId;
 
-    public PaymentResult(boolean success, String message, String orderId){
-        this.success = success;
+    public PaymentResult(PaymentStatus status, String message, String orderId){
+        this.status = status;
         this.message = message;
         this.orderId = orderId;
     }
 
-    public boolean Issuccess() {
-        return success;
+    public PaymentStatus getStatus() {
+        return status;
     }
 
     public String getMessage(){

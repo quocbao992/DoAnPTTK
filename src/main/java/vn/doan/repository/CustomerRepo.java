@@ -29,12 +29,12 @@ public class CustomerRepo {
     );
 
     public List<Customer> findAllCustomers() {
-        String sql = "SELECT * FROM customers ORDER BY id DESC";
+        String sql = "SELECT * FROM customer ORDER BY id DESC";
         return jdbcTemplate.query(sql, cusRowMapper);
     }
 
     public Optional<Customer> findById(String id){
-        String sql = "SELECT * FROM customers WHERE id = ? ";
+        String sql = "SELECT * FROM customer WHERE id = ? ";
         try {
             Customer cus = jdbcTemplate.queryForObject(sql, cusRowMapper, id);
             return Optional.ofNullable(cus);
@@ -44,7 +44,7 @@ public class CustomerRepo {
     }
 
     public Optional<Customer> findByUserId(String userId) {
-        String sql = "SELECT * FROM customers WHERE userId = ?";
+        String sql = "SELECT * FROM customer WHERE userId = ?";
         try {
             Customer customer = jdbcTemplate.queryForObject(sql, cusRowMapper, userId);
             return Optional.ofNullable(customer);
@@ -54,7 +54,7 @@ public class CustomerRepo {
     }
 
   public void save(Customer customer) {
-    String sql = "INSERT INTO customers (id, userId, name, dateOfBirth, gender, address, phone) " +
+    String sql = "INSERT INTO customer (id, userId, name, dateOfBirth, gender, address, phone) " +
                  "VALUES (?, ?, ?, ?, ?, ?, ?)";
     jdbcTemplate.update(sql,
         customer.getId(),
@@ -68,7 +68,7 @@ public class CustomerRepo {
     }   
 
     public void update(Customer customer) {
-    String sql = "UPDATE customers SET name = ?, dateOfBirth = ?, gender = ?, address = ?, phone = ? WHERE id = ?";
+    String sql = "UPDATE customer SET name = ?, dateOfBirth = ?, gender = ?, address = ?, phone = ? WHERE id = ?";
         jdbcTemplate.update(sql,
             customer.getName(),
             customer.getDateOfBirth(),
@@ -80,12 +80,12 @@ public class CustomerRepo {
     }
 
     public void delete(String id) {
-        String sql = "DELETE FROM customers WHERE id = ?";
+        String sql = "DELETE FROM customer WHERE id = ?";
         jdbcTemplate.update(sql,id);
     }
 
     public Optional<Customer> findByCustomerName(String cusName) {
-        String sql = "SELECT * FROM customers WHERE name = ?";
+        String sql = "SELECT * FROM customer WHERE name = ?";
         try{
         Customer cus = jdbcTemplate.queryForObject(sql, cusRowMapper, cusName);
             return Optional.ofNullable(cus);
@@ -95,7 +95,7 @@ public class CustomerRepo {
     }
 
      public Optional<Customer> findByPhone(String phone) {
-        String sql = "SELECT * FROM customers WHERE phone = ?";
+        String sql = "SELECT * FROM customer WHERE phone = ?";
         try{
         Customer cus = jdbcTemplate.queryForObject(sql, cusRowMapper, phone);
             return Optional.ofNullable(cus);
@@ -106,7 +106,7 @@ public class CustomerRepo {
 
 
     public boolean existsByPhone(String phone) {
-        String sql = "SELECT COUNT(*) FROM customers WHERE phone = ?";
+        String sql = "SELECT COUNT(*) FROM customer WHERE phone = ?";
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, phone);
         return count != null && count > 0;
     }

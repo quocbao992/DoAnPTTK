@@ -67,7 +67,7 @@ public class InvoicesRepository {
 
     public List<Invoices> findByCustomerId(String customerId){
         String sql = "SELECT i.* FROM invoices i " +
-                 "INNER JOIN [order] o ON i.orderId = o.id " +
+                 "INNER JOIN orders o ON i.orderId = o.id " +
                  "WHERE o.customerId = ? " +
                  "ORDER BY i.issuedDate DESC";
     return jdbcTemplate.query(sql, invoicesRowMapper, customerId);
