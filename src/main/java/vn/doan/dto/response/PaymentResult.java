@@ -13,13 +13,8 @@ public class PaymentResult{
         this.orderId = orderId;
     }
 
-<<<<<<< HEAD
-    public boolean isSuccess() {
-        return success;
-=======
     public PaymentStatus getStatus() {
         return status;
->>>>>>> f25ffcd27baec36a8f5a0fe8e936c7eea2d2fd95
     }
 
     public String getMessage(){
