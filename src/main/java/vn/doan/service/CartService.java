@@ -12,9 +12,6 @@ import vn.doan.domain.CartItem;
 import vn.doan.domain.Product;
 import vn.doan.dto.request.CartItemRequest;
 import vn.doan.domain.Package;
-import vn.doan.repository.ProductRepository;
-import vn.doan.repository.PackageRepository;
-
 
 @Service
 public class CartService {
@@ -26,7 +23,6 @@ public class CartService {
     private final HttpSession session;
     private static final String CART_SESSION_KEY = "CURRENT_CART";
 
-    // Constructor để Spring tự inject HttpSession
     public CartService(HttpSession session) {
         this.session = session;
     }
