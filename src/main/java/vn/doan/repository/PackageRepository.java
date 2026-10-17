@@ -47,6 +47,11 @@ public class PackageRepository {
         return jdbc.query(sql,packageRP);
     }
 
+    public List<Package> findAllActivePackages() {
+        String sql = "select * from package where status = 1";
+        return jdbc.query(sql,packageRP);
+    }
+
     public List<Package> findByStatus(boolean status) {
         String sql = "Select * from package where status = ?";
         return jdbc.query(sql,packageRP,status);
@@ -74,7 +79,7 @@ public class PackageRepository {
 
     // Function lay thong tin package tu Datebase
     public Map<String,Object> getPackageInfo(String packageId) {
-        String sql = "SELECT id, name, price, durationInDays FROM packages WHERE id = ?";
+        String sql = "SELECT id, name, price, durationInDays FROM package WHERE id = ?";
         return jdbc.queryForMap(sql, packageId);
     }
 

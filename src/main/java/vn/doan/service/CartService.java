@@ -1,6 +1,7 @@
 package vn.doan.service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -18,9 +19,9 @@ import vn.doan.repository.PackageRepository;
 @Service
 public class CartService {
     @Autowired 
-    private ProductRepository productRepository;
+    private ProductService productService;
     @Autowired 
-    private PackageRepository packageRepository;
+    private PackageService packageService;
 
     private final HttpSession session;
     private static final String CART_SESSION_KEY = "CURRENT_CART";
@@ -46,52 +47,29 @@ public class CartService {
     }
 
     public void addItem(CartItemRequest request) {
-        Cart cart = getCart();
-        List<CartItem> items = cart.getItems();
+        if (request == null || request.getId() == null || request.getId().isBlank()) {
+            throw new IllegalArgumentException("Ma san pham/goi tap khong duoc de trong!");
+        }
+        List<CartItem> items = getCart().getItems();
 
-        // 1. Nếu là Gói tập (Package)
         if (request.isPackage()) {
             for (CartItem item : items) {
-                if (item.isPackage() && item.getPkg() != null 
-                        && String.valueOf(item.getPkg().getId()).equals(request.getId())) {
-                    // Gói tập đã có trong giỏ -> giữ nguyên số lượng 1
-                    return;
-                }
+                if (item.isPackage() && item.getId().equals(request.getId())) return;  // gói chỉ mua 1
             }
-
-            // Tìm thông tin gói từ DB và tạo CartItem mới
-            
-            String packageId = request.getId();
-            Package pkg = packageRepository.findById(packageId)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy gói tập với ID: " + request.getId()));
-
-            CartItem newItem = new CartItem();
-            newItem.setPkg(pkg);
-            newItem.setProduct(null);
-            newItem.setQuantity(1); // Gói tập mặc định số lượng là 1
-            items.add(newItem);
-
-        // 2. Nếu là Sản phẩm thường (Product)
+            Package pkg = packageService.getActivePackageById(request.getId());
+            items.add(new CartItem(pkg));
         } else {
+            int qty = Math.max(request.getQuantity(), 1);               // chặn số lượng âm
             for (CartItem item : items) {
-                if (!item.isPackage() && item.getProduct() != null 
-                        && String.valueOf(item.getProduct().getId()).equals(request.getId())) {
-                    // Đã có sản phẩm -> cộng dồn số lượng
-                    item.setQuantity(item.getQuantity() + request.getQuantity());
+                if (!item.isPackage() && item.getId().equals(request.getId())) {
+                    int newQty = item.getQuantity() + qty;
+                    productService.getProductForPurchase(request.getId(), newQty);   // đủ kho?
+                    item.setQuantity(newQty);
                     return;
                 }
             }
-
-            // Tìm thông tin sản phẩm từ DB và tạo CartItem mới
-            String productdId = request.getId();
-            Product product = productRepository.findByID(productdId)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm với ID: " + request.getId()));
-
-            CartItem newItem = new CartItem();
-            newItem.setProduct(product);
-            newItem.setQuantity(request.getQuantity() > 0 ? request.getQuantity() : 1);
-            newItem.setPkg(null);
-            items.add(newItem);
+            Product product = productService.getProductForPurchase(request.getId(), qty);
+            items.add(new CartItem(product, qty));
         }
     }
 
@@ -105,11 +83,13 @@ public class CartService {
                 if (quantity <= 0) {
                     removeItem(id, false);
                 } else {
+                    productService.getProductForPurchase(id, quantity);
                     item.setQuantity(quantity);
                 }
                 return;
             }
         }
+        throw new NoSuchElementException("San pham khong co trong gio hang: " + id);
     }
 
     // 4. Xóa một món ra khỏi giỏ
@@ -143,4 +123,5 @@ public class CartService {
         }
         return count;
     }
+
 }
