@@ -6,11 +6,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.doan.domain.Order;
 import vn.doan.domain.OrderItem;
-import vn.doan.dto.request.CreateOrderRequest;
+import vn.doan.dto.request.OrderRequest;
 import vn.doan.dto.response.OrderItemResponse;
 import vn.doan.dto.response.OrderResponse;
 import vn.doan.service.OrderService;
-
+import vn.doan.domain.enums.OrderStatus; 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +25,7 @@ public class OrderController {
 
     // 1. API Tạo đơn hàng mới (POST /api/orders/checkout)
     @PostMapping("/checkout")
-    public ResponseEntity<?> createOrder(@RequestBody CreateOrderRequest request) {
+    public ResponseEntity<?> createOrder(@RequestBody OrderRequest request) {
         try {
             if (request.getCustomerId() == null || request.getCustomerId().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Mã khách hàng không được để trống!"));
@@ -160,17 +160,24 @@ public class OrderController {
     }
     @PutMapping("/admin/{id}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable String id, @RequestBody Map<String, String> body) {
-        try {
-            String newStatus = body.get("status");
-            if (newStatus == null || newStatus.isBlank()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Trạng thái mới không được để trống!"));
-            }
+      try {
+    String newStatus = body.get("status");
+    if (newStatus == null || newStatus.isBlank()) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Trạng thái mới không được để trống"));
+    }
 
-            orderService.updateOrderStatus(id, newStatus);
+    // Chuyển đổi String từ JSON sang kiểu Enum OrderStatus (dùng .toUpperCase() để tránh lỗi do gõ hoa/thường)
+    OrderStatus statusEnum = OrderStatus.valueOf(newStatus.toUpperCase());
 
-            return ResponseEntity.ok(Map.of("message", "Cập nhật trạng thái đơn hàng thành công thành: " + newStatus));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+    // Truyền kiểu Enum vào Service
+    orderService.updateOrderStatus(id, statusEnum);
+
+    return ResponseEntity.ok(Map.of("message", "Cập nhật trạng thái đơn hàng thành công"));
+} catch (IllegalArgumentException e) {
+    // Bắt lỗi nếu client truyền linh tinh một trạng thái không tồn tại trong Enum
+    return ResponseEntity.badRequest().body(Map.of("error", "Trạng thái không hợp lệ: " + e.getMessage()));
+} catch (Exception e) {
+    return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+}
     }
 }
