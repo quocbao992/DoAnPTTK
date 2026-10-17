@@ -25,7 +25,6 @@ public class CartService {
     private final HttpSession session;
     private static final String CART_SESSION_KEY = "CURRENT_CART";
 
-    // Constructor để Spring tự inject HttpSession
     public CartService(HttpSession session) {
         this.session = session;
     }
