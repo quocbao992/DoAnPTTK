@@ -122,4 +122,25 @@ public class ProductRepository {
     public int increaseStock(String id, long quantity) {
     return jdbc.update("update product set stockQuantity = stockQuantity + ? where id = ?", quantity, id);
     }
+
+    // Đếm tất cả sản phẩm đang hoạt động (status = 1)
+    public long countActive() {
+        String sql = "select count(*) from product where status = 1";
+        Long count = jdbc.queryForObject(sql, Long.class);
+        return count != null ? count : 0L;
+    }
+
+    // Đếm tất cả sản phẩm tạm dừng / ngừng bán (status = 0)
+    public long countPaused() {
+        String sql = "select count(*) from product where status = 0";
+        Long count = jdbc.queryForObject(sql, Long.class);
+        return count != null ? count : 0L;
+    }
+
+    // Đếm tổng tất cả sản phẩm trong hệ thống
+    public long countAll() {
+        String sql = "select count(*) from product";
+        Long count = jdbc.queryForObject(sql, Long.class);
+        return count != null ? count : 0L;
+    }
 }
