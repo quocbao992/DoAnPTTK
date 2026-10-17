@@ -1,0 +1,39 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver-webgym
+    restart: unless-stopped
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=WebGym@2026
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+      - ./init.sql:/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver-init
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    volumes:
+      - ./init.sql:/init.sql:ro
+    entrypoint: >
+      bash -c "
+      echo 'Đang chờ SQL Server sẵn sàng để chạy script khởi tạo...' &&
+      /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -C -i /init.sql || /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -i /init.sql &&
+      echo 'Khởi tạo các bảng và dữ liệu thành công!'"
+    restart: "no"
+
+volumes:
+  mssql_data:
+    driver: local

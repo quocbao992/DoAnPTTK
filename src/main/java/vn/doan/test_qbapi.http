@@ -1,0 +1,32 @@
+@baseUrl = http://localhost:3636/api
+
+GET {{baseUrl}}/package/admin
+Accept: application/json
+
+
+###
+GET {{baseUrl}}/package
+Accept: application/json
+
+###
+
+POST {{baseUrl}}/package/admin/create
+Content-Type: application/json
+
+{
+    "name": "Gói tập cho Tài Gay",
+    "description": "Gói tập trong 1 tháng",
+    "durationInDays": 30,
+    "price": 100000000,
+    "status": 1
+}
+###
+PUT {{baseUrl}}/package/admin/update/PKG_d649332a
+Content-Type: application/json
+
+{
+    "description": "Gói tập cập nhật mô tả mới"
+}
+###
+PUT {{baseUrl}}/package/admin/status/PKG_d649332a?active=false
+
