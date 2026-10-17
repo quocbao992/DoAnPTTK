@@ -1,248 +1,206 @@
-# DoAnPTTK — WebGym
+# DoAnPTTK — WebGym Backend
 
-Backend Spring Boot cho đồ án hệ thống quản lý phòng gym.
+Backend hệ thống quản lý phòng gym xây dựng trên nền tảng **Spring Boot 3** và **Microsoft SQL Server**.
 
-## Quick Start — Windows
+---
 
-```powershell
-# 1. Đi tới đúng thư mục dự án và kéo code mới nhất về
-cd D:\CongNghePhanMem\DoAn
-git pull origin main
+## 🛠 Công nghệ sử dụng
 
-# 2. Chạy ứng dụng (tự động tải thư viện và khởi động)
-.\mvnw.cmd spring-boot:run
-```
+- **Java**: 17+
+- **Framework**: Spring Boot 3.4.4 (Spring Web, Spring JDBC, Spring Security, Validation)
+- **Database**: Microsoft SQL Server 2022 (chạy qua Docker) / H2 Database (In-memory testing)
+- **Build Tool**: Maven Wrapper (đã tích hợp sẵn, không cần cài Maven)
+- **Containerization**: Docker & Docker Compose
 
-Sau khi ứng dụng khởi động, truy cập `http://localhost:8080/api/health` để kiểm tra.
+---
 
-## Công nghệ sử dụng
+## 📋 Yêu cầu môi trường cài đặt (Prerequisites)
 
-- Java 17;
-- Spring Boot 3.4.4;
-- Maven Wrapper 3.9.9;
-- Spring Web;
-- Spring JDBC;
-- Bean Validation;
-- Microsoft SQL Server Driver.
+Trước khi bắt đầu, máy tính của bạn cần có:
 
-## 1. Yêu cầu trước khi chạy
+1. **Git**: Để clone mã nguồn.
+2. **JDK 17 trở lên**: Kiểm tra bằng lệnh `java -version`.
+   > Nếu chưa nhận lệnh `java`, hãy cấu hình biến môi trường `JAVA_HOME` trỏ tới thư mục cài đặt JDK 17 (ví dụ: `C:\Program Files\Java\jdk-17`) và thêm `%JAVA_HOME%\bin` vào `Path`.
+3. **Docker Desktop**: Để chạy container Microsoft SQL Server. Kiểm tra bằng `docker --version`.
+4. *(Khuyến nghị)* **DBeaver Community**: Công cụ quản trị CSDL trực quan, tải miễn phí tại [dbeaver.io](https://dbeaver.io).
 
-Máy cần cài **JDK 17 trở lên**. Kiểm tra bằng lệnh:
+---
 
-```powershell
-java -version
-```
+## 🚀 Hướng dẫn Cài đặt & Chạy dự án (Quick Start)
 
-Nếu máy không nhận lệnh `java`, hãy cài JDK và thiết lập biến môi trường:
+Dành cho thành viên nhóm hoặc người mới clone dự án về máy:
 
-```text
-JAVA_HOME=C:\Program Files\Java\jdk-17
-Path=%JAVA_HOME%\bin
-```
+### Bước 1: Clone dự án về máy
 
-Đóng terminal cũ, mở terminal mới và chạy lại `java -version`.
-
-> Dự án đã có Maven Wrapper nên không cần tải hoặc cài Maven toàn cục.
-
-## 2. Cập nhật mã nguồn
-
-Mở terminal tại thư mục dự án và chạy:
-
-```powershell
-git pull origin main
-```
-
-Sau khi pull, thư mục gốc phải có các file sau:
-
-```text
-.mvn/
-mvnw
-mvnw.cmd
-pom.xml
-```
-
-Không xóa hoặc đưa các file trên vào `.gitignore` vì đây là Maven Wrapper dùng chung cho cả nhóm.
-
-## 3. Thiết lập Maven Wrapper
-
-### Windows
-
-```powershell
-.\mvnw.cmd -version
-```
-
-### macOS/Linux
+Mở terminal (PowerShell / Command Prompt / Terminal) và chạy:
 
 ```bash
-chmod +x mvnw
-./mvnw -version
+git clone <URL_REPO_CUA_BAN>
+cd DoAn
 ```
 
-Lần chạy đầu tiên, Maven Wrapper sẽ tự tải Maven 3.9.9 và các thư viện trong `pom.xml`. Vì vậy máy cần kết nối Internet. Các lần chạy sau sẽ sử dụng thư viện đã lưu trong bộ nhớ đệm Maven.
+---
 
-Nếu thành công, kết quả sẽ hiển thị các thông tin tương tự:
+### Bước 2: Khởi động CSDL bằng Docker Desktop
 
-```text
-Apache Maven 3.9.9
-Java version: 17 hoặc mới hơn
-```
-
-## 4. Tải dependency và kiểm tra dự án
-
-Windows:
-
-```powershell
-.\mvnw.cmd clean test
-```
-
-macOS/Linux:
+Hãy đảm bảo **Docker Desktop đã được bật** trên máy của bạn. Tại thư mục gốc của dự án (`DoAn`), chạy lệnh:
 
 ```bash
-./mvnw clean test
+docker compose up -d
 ```
 
-Thiết lập thành công khi cuối terminal xuất hiện:
+> **Cơ chế tự động:** Docker Compose sẽ tải image Microsoft SQL Server 2022, kích hoạt container, kiểm tra trạng thái và tự động thực thi file `init.sql` để tạo database **`DoAn`**, đầy đủ **9 bảng** dữ liệu cùng các index và dữ liệu mẫu (seed data) ban đầu.
 
-```text
-BUILD SUCCESS
-```
-
-## 5. Chạy ứng dụng
-
-Windows:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-macOS/Linux:
-
+Kiểm tra trạng thái container:
 ```bash
-./mvnw spring-boot:run
+docker compose ps
 ```
+Nếu thấy `sqlserver-webgym` ở trạng thái `healthy` hoặc `Up` là thành công!
 
-Ứng dụng chạy tại cổng `8080`. Kiểm tra bằng trình duyệt hoặc Postman:
+---
 
-```http
-GET http://localhost:8080/api/health
-```
+### Bước 3: (Tùy chọn) Kết nối xem CSDL bằng DBeaver
 
-Kết quả mong đợi:
+Để xem các bảng và dữ liệu trực quan:
 
-```json
-{
-  "application": "DoAnPTTK",
-  "status": "UP"
-}
-```
+1. Mở **DBeaver** -> Nhấn biểu tượng **New Database Connection** (`Ctrl + Shift + N`).
+2. Chọn **Microsoft SQL Server** -> Bấm **Next**.
+3. Điền thông tin kết nối:
+   - **Host:** `localhost`
+   - **Port:** `1433`
+   - **Database:** `DoAn`
+   - **Authentication:** `SQL Server Authentication`
+   - **Username:** `sa`
+   - **Password:** `WebGym@2026`
+4. **Quan trọng (Tránh lỗi SSL/TLS của SQL Server 2022):**
+   - Chuyển sang tab **Driver properties**.
+   - Tìm thuộc tính `trustServerCertificate` -> đổi sang **`true`**.
+5. Bấm **Test Connection** -> Khi báo thành công, bấm **Finish**.
+6. Vào `DoAn` -> `Schemas` -> `dbo` -> `Tables` để xem 9 bảng dữ liệu.
 
-Nhấn `Ctrl + C` trong terminal để dừng ứng dụng.
+---
 
-## 6. Mở dự án trong IntelliJ IDEA
+### Bước 4: Khởi động ứng dụng Spring Boot
 
-1. Chọn **Open** và mở thư mục chứa `pom.xml`.
-2. Nếu IntelliJ hỏi, chọn **Load Maven Project**.
-3. Chọn **Project SDK** là JDK 17 hoặc mới hơn.
-4. Trong phần Maven settings, chọn Maven Wrapper của dự án thay vì Maven cài toàn cục.
-5. Đợi IntelliJ tải và đánh chỉ mục dependency xong rồi chạy `DoAnApplication`.
+Tại thư mục gốc của dự án, chạy lệnh:
 
-Nếu IDE chưa nhận dependency, mở cửa sổ Maven và chọn **Reload All Maven Projects**.
+- Trên **Windows (PowerShell)**:
+  ```powershell
+  .\mvnw.cmd spring-boot:run
+  ```
+- Trên **macOS / Linux**:
+  ```bash
+  chmod +x mvnw
+  ./mvnw spring-boot:run
+  ```
 
-## 7. Cấu trúc package
+> Ứng dụng sẽ tự động đọc cấu hình từ `application.properties` và kết nối trực tiếp đến CSDL SQL Server `DoAn` trên Docker Desktop (cổng 1433).
+
+---
+
+### Bước 5: Kiểm tra kết nối & API
+
+Sau khi terminal hiển thị thông báo ứng dụng đã chạy trên cổng `8080`:
+
+1. Kiểm tra trạng thái ứng dụng:
+   - Mở trình duyệt truy cập: `http://localhost:8080/api/health`
+   - Kết quả mong đợi:
+     ```json
+     {
+       "application": "DoAnPTTK",
+       "status": "UP"
+     }
+     ```
+2. Bạn có thể sử dụng file test API có sẵn tại: `src/main/java/vn/doan/test-api.http` (dùng REST Client trong VS Code hoặc Postman) để test các endpoint đăng nhập, sản phẩm, gói tập, đơn hàng.
+
+---
+
+## 🗄️ Cấu trúc Cơ sở Dữ liệu & Dữ liệu mẫu (Seed Data)
+
+Cơ sở dữ liệu `DoAn` gồm 9 bảng được thiết kế khớp 100% với Domain Model trong source code:
+
+| Bảng | Mô tả | Domain Model |
+|---|---|---|
+| `users` | Tài khoản hệ thống (admin, user) | [User.java](src/main/java/vn/doan/domain/User.java) |
+| `customer` | Thông tin khách hàng tập gym | [Customer.java](src/main/java/vn/doan/domain/Customer.java) |
+| `product` | Sản phẩm/phụ kiện/whey protein | [Product.java](src/main/java/vn/doan/domain/Product.java) |
+| `package` | Các gói tập gym (1 tháng, 3 tháng, VIP,...) | [Package.java](src/main/java/vn/doan/domain/Package.java) |
+| `orders` | Đơn hàng mua gói tập / sản phẩm | [Order.java](src/main/java/vn/doan/domain/Order.java) |
+| `order_items` | Chi tiết các món hàng trong đơn | [OrderItem.java](src/main/java/vn/doan/domain/OrderItem.java) |
+| `payment` | Giao dịch thanh toán (MOMO, BANK_TRANSFER) | [Payment.java](src/main/java/vn/doan/domain/Payment.java) |
+| `subscription` | Gói tập đã kích hoạt của khách hàng | [Subscription.java](src/main/java/vn/doan/domain/Subscription.java) |
+| `invoices` | Hóa đơn bán hàng | [Invoices.java](src/main/java/vn/doan/domain/Invoices.java) |
+
+### Tài khoản mẫu đăng nhập thử nghiệm:
+Mật khẩu mặc định của tất cả các tài khoản mẫu dưới đây là: **`password`**
+
+- **Quản trị viên (Admin):**
+  - Username: `admin`
+  - Email: `admin@doan.vn`
+- **Khách hàng (User 1):**
+  - Username: `nguyenvana`
+  - Email: `vana@gmail.com`
+- **Khách hàng (User 2):**
+  - Username: `tranthib`
+  - Email: `thib@gmail.com`
+
+---
+
+## 📁 Cấu trúc thư mục mã nguồn
 
 ```text
 src/main/java/vn/doan/
-├── DoAnApplication.java
-├── config/
-├── controller/
-├── domain/
-├── repository/
-└── service/
+├── DoAnApplication.java       # Lớp khởi chạy Spring Boot chính
+├── config/                   # Cấu hình Spring Security, CORS,...
+├── controller/               # REST API Controllers (nhận request & trả response)
+├── domain/                   # Các Domain Entities & Enums nghiệp vụ
+├── dto/                      # Data Transfer Objects (Request/Response)
+├── repository/               # Tầng tương tác CSDL (Spring JDBC / RowMapper)
+└── service/                  # Tầng xử lý nghiệp vụ chính (Business Logic)
 ```
 
-Khi tạo lớp mới, đặt lớp bên dưới package gốc `vn.doan`. Ví dụ:
+---
 
-```java
-package vn.doan.service;
-```
+## 📌 Các lệnh thường dùng
 
-Không tạo lại các package ở ngoài `vn.doan`, nếu không Spring có thể không tự động quét được component.
+### Docker
 
-## 8. Trạng thái kết nối SQL Server
+| Thao tác | Lệnh |
+|---|---|
+| Khởi động CSDL nền | `docker compose up -d` |
+| Xem trạng thái container | `docker compose ps` |
+| Xem log CSDL SQL Server | `docker compose logs -f sqlserver` |
+| Tắt CSDL (giữ nguyên dữ liệu) | `docker compose stop` |
+| Xóa container (xóa sạch cả dữ liệu để nạp lại) | `docker compose down -v` |
 
-Dự án đã có Spring JDBC và Microsoft SQL Server Driver nhưng đang tạm tắt tự cấu hình `DataSource`. Nhờ vậy mọi thành viên có thể chạy ứng dụng trước khi thiết lập database.
+### Maven Wrapper
 
-Cấu hình tạm thời nằm trong:
-
-```text
-src/main/resources/application.properties
-```
-
-Các script SQL hiện có nằm tại:
-
-```text
-src/main/resources/db/
-```
-
-Khi nhóm bắt đầu tích hợp database, cần thống nhất thông tin kết nối SQL Server trước khi xóa cấu hình tạm dừng `DataSource`.
-
-## 9. Lệnh Maven thường dùng
-
-| Mục đích | Windows | macOS/Linux |
+| Thao tác | Windows | macOS / Linux |
 |---|---|---|
 | Kiểm tra phiên bản | `.\mvnw.cmd -version` | `./mvnw -version` |
-| Biên dịch | `.\mvnw.cmd compile` | `./mvnw compile` |
-| Chạy kiểm thử | `.\mvnw.cmd test` | `./mvnw test` |
-| Xóa kết quả build và kiểm thử | `.\mvnw.cmd clean test` | `./mvnw clean test` |
-| Chạy Spring Boot | `.\mvnw.cmd spring-boot:run` | `./mvnw spring-boot:run` |
+| Biên dịch dự án | `.\mvnw.cmd compile` | `./mvnw compile` |
+| Chạy unit test | `.\mvnw.cmd test` | `./mvnw test` |
+| Xóa cache & build lại | `.\mvnw.cmd clean test` | `./mvnw clean test` |
 | Đóng gói file JAR | `.\mvnw.cmd clean package` | `./mvnw clean package` |
 
-File JAR sau khi đóng gói nằm trong thư mục `target/`.
+---
 
-## 10. Lỗi thường gặp
+## ❓ Xử lý lỗi thường gặp (Troubleshooting)
 
-### `mvn` is not recognized
+### 1. `docker: command not found` hoặc không chạy được Docker Compose
+- **Nguyên nhân:** Chưa bật Docker Desktop hoặc chưa cài Docker.
+- **Cách khắc phục:** Mở ứng dụng **Docker Desktop**, chờ biểu tượng cá voi chuyển sang màu xanh (Engine running).
 
-Không chạy `mvn`. Hãy dùng Maven Wrapper:
+### 2. DBeaver báo lỗi `The driver could not establish a secure connection...`
+- **Nguyên nhân:** SQL Server 2022 yêu cầu mã hóa kết nối TLS/SSL nhưng máy dùng chứng chỉ tự ký.
+- **Cách khắc phục:** Trong cài đặt kết nối của DBeaver -> Tab **Driver properties** -> Đổi `trustServerCertificate` = `true`.
 
-```powershell
-.\mvnw.cmd clean test
-```
+### 3. Cổng `8080` hoặc cổng `1433` đang bị ứng dụng khác chiếm dụng
+- Với cổng `8080`: Chạy với tham số cổng khác:
+  ```powershell
+  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.port=8081"
+  ```
+- Với cổng `1433`: Kiểm tra xem máy bạn có đang cài SQL Server cục bộ không. Nếu có, hãy tạm dừng SQL Server Service trong `services.msc` hoặc đổi port ánh xạ trong `docker-compose.yml` (ví dụ `"14333:1433"`).
 
-### `JAVA_HOME is not defined correctly`
-
-Kiểm tra `JAVA_HOME` phải trỏ đến thư mục JDK, không phải thư mục `bin` và không phải JRE.
-
-### `Permission denied: ./mvnw`
-
-Trên macOS/Linux:
-
-```bash
-chmod +x mvnw
-```
-
-### Không tải được dependency
-
-Kiểm tra kết nối Internet, proxy hoặc tường lửa. Sau đó chạy lại:
-
-```powershell
-.\mvnw.cmd clean test
-```
-
-### Cổng 8080 đang được sử dụng
-
-Tắt ứng dụng đang chiếm cổng hoặc tạm chạy bằng cổng khác:
-
-```powershell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--server.port=8090"
-```
-
-## Quy trình kiểm tra trước khi đẩy code
-
-```powershell
-git pull origin main
-.\mvnw.cmd clean test
-git status
-```
-
-Chỉ push khi kiểm thử kết thúc với `BUILD SUCCESS` và không commit thư mục `target/`.
+### 4. Lỗi `mvnw : The term 'mvnw' is not recognized`
+- Trên PowerShell, bạn cần gõ rõ `.\mvnw.cmd` thay vì gõ `mvn` hoặc `mvnw`.

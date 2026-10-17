@@ -69,7 +69,7 @@ public class PackageService {
     }
 
     @Transactional
-    public void createPackage(PackageRequest p) {
+    public String createPackage(PackageRequest p) {
         
         if(p == null) {
             throw new IllegalArgumentException("Thông tin gói không được để trống");
@@ -79,14 +79,15 @@ public class PackageService {
 
         Package pac = new Package();
         pac.setId(id);
-        pac.setDescription(p.getDescrioption());
-        pac.setDurationInDays(p.getDurationInDays());
+        pac.setDescription(p.getDescription());
+        pac.setDurationInDays(p.getDurationInDays() != null ? p.getDurationInDays() : 0);
         pac.setName(p.getName());
-        pac.setPrice(p.getPrice());
+        pac.setPrice(p.getPrice() != null ? p.getPrice() : 0);
         pac.activate();
 
         validatePackage(pac);
         packageRepository.save(pac);
+        return id;
     }
 
     @Transactional
@@ -99,10 +100,18 @@ public class PackageService {
             new NoSuchElementException("Không tìm thấy gói có mã: " + id)
         );
 
-        pac.setDescription(p.getDescrioption());
-        pac.setDurationInDays(p.getDurationInDays());
-        pac.setName(p.getName());
-        pac.setPrice(p.getPrice());
+        if (p.getDescription() != null) {
+            pac.setDescription(p.getDescription());
+        }
+        if (p.getDurationInDays() != null) {
+            pac.setDurationInDays(p.getDurationInDays());
+        }
+        if (p.getName() != null && !p.getName().isBlank()) {
+            pac.setName(p.getName());
+        }
+        if (p.getPrice() != null) {
+            pac.setPrice(p.getPrice());
+        }
 
         validatePackage(pac);
         packageRepository.update(pac);
