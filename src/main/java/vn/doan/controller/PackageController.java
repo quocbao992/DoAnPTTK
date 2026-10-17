@@ -60,9 +60,9 @@ public class PackageController {
     @PostMapping("/admin/create")
     public ResponseEntity<Map<String, String>> createPackage(
             @RequestBody PackageRequest request) {
-        packageService.createPackage(request);
+        String id = packageService.createPackage(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of("message", "Tạo gói tập thành công!"));
+                .body(Map.of("message", "Tạo gói tập thành công!", "id", id));
     }
 
     @PutMapping("/admin/update/{packageId}")

@@ -2,14 +2,14 @@ package vn.doan.dto.request;
 
 public class UserLoginRequest {
     private String username;
-    private String passwork;
+    private String password;
 
     
     public UserLoginRequest(){}
 
-    public UserLoginRequest(String username, String passwork) {
+    public UserLoginRequest(String username, String password) {
         this.username = username;
-        this.passwork = passwork;
+        this.password = password;
     }
 
     public String getUsername() {
@@ -18,11 +18,11 @@ public class UserLoginRequest {
     public void setUsername(String username) {
         this.username = username;
     }
-    public String getPasswork() {
-        return passwork;
+    public String getPassword() {
+        return password;
     }
-    public void setPasswork(String passwork) {
-        this.passwork = passwork;
+    public void setPassword(String password) {
+        this.password = password;
     }
 
 

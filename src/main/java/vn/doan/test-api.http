@@ -5,13 +5,15 @@
 
 ### 1. Đăng nhập để nhận Cookie (Session)
 # REST Client tự động lưu cookie vào bộ nhớ cho các request bên dưới
+
+
 # @name loginRequest
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "user01",
-  "password": "matkhaucuaban"
+  "username": "nguyenvana",
+  "password": "123"
 }
 
 ### 2. Xem thông tin cá nhân (Profile + Subscriptions)

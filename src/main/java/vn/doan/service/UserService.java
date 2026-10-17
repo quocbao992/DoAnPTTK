@@ -96,7 +96,7 @@ public class UserService {
         User user = userRepo.findByUsername(userLoginRequest.getUsername()).orElseThrow(() -> new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!"));
 
         // Kiểm tra mật khẩu
-        boolean isPasswordMatch = passwordEncoder.matches(userLoginRequest.getPasswork(), user.getHashPassword());
+        boolean isPasswordMatch = passwordEncoder.matches(userLoginRequest.getPassword(), user.getHashPassword());
         if(!isPasswordMatch) {
             throw new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!");
         }
