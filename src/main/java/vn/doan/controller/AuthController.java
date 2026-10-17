@@ -38,7 +38,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request){
-        if (userLoginRequest.getPasswork() == null || userLoginRequest.getUsername() == null){
+        if (userLoginRequest.getPassword() == null || userLoginRequest.getUsername() == null){
             return ResponseEntity.badRequest().body(Map.of("message", "Ten dang nhap va mat khau khong duoc de trong!"));
         }
         UserResponse response = userService.login(userLoginRequest);
