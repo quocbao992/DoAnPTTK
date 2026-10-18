@@ -9,9 +9,7 @@ BEGIN
         hashPassword NVARCHAR(255) NOT NULL,
         role NVARCHAR(30) NOT NULL,
         email NVARCHAR(120) NULL,
-        displayName NVARCHAR(120) NOT NULL,
         avatarUrl NVARCHAR(500) NULL,
-        avatarId NVARCHAR(100) NULL,
         createdAt DATETIME2 NOT NULL CONSTRAINT df_users_createdAt DEFAULT SYSUTCDATETIME(),
         updatedAt DATETIME2 NOT NULL CONSTRAINT df_users_updatedAt DEFAULT SYSUTCDATETIME(),
 
