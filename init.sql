@@ -22,9 +22,7 @@ BEGIN
         hashPassword NVARCHAR(255) NOT NULL,
         role NVARCHAR(30) NOT NULL,
         email NVARCHAR(120) NULL,
-        displayName NVARCHAR(120) NULL,
         avatarUrl NVARCHAR(500) NULL,
-        avatarId NVARCHAR(100) NULL,
         createdAt DATETIME2 NOT NULL CONSTRAINT df_users_createdAt DEFAULT SYSUTCDATETIME(),
         updatedAt DATETIME2 NOT NULL CONSTRAINT df_users_updatedAt DEFAULT SYSUTCDATETIME(),
 
@@ -223,11 +221,11 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE id = 'US_ADMIN')
 BEGIN
-    INSERT INTO dbo.users (id, username, hashPassword, role, email, displayName, avatarUrl, createdAt, updatedAt)
+    INSERT INTO dbo.users (id, username, hashPassword, role, email, avatarUrl, createdAt, updatedAt)
     VALUES 
-    ('US_ADMIN', 'admin', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_ADMIN', 'admin@doan.vn', N'Quản trị viên', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
-    ('US_USER01', 'nguyenvana', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'vana@gmail.com', N'Nguyễn Văn A', 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
-    ('US_USER02', 'tranthib', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'thib@gmail.com', N'Trần Thị B', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME());
+    ('US_ADMIN', 'admin', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_ADMIN', 'admin@doan.vn', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
+    ('US_USER01', 'nguyenvana', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'vana@gmail.com', 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
+    ('US_USER02', 'tranthib', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'thib@gmail.com', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME());
     PRINT N'Đã thêm dữ liệu mẫu bảng users.';
 END
 GO
