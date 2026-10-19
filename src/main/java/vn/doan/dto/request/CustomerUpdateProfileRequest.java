@@ -5,16 +5,18 @@ import java.time.LocalDate;
 public class CustomerUpdateProfileRequest {
     private String name;
     private String phone;
+    private String displayName;
     private String address;
     private LocalDate dateOfBirth;
     private boolean gender;
 
     public CustomerUpdateProfileRequest(){}
     
-    public CustomerUpdateProfileRequest(String name, String phone, String address, LocalDate dateOfBirth,
+    public CustomerUpdateProfileRequest(String name, String phone, String displayName, String address, LocalDate dateOfBirth,
             boolean gender) {
         this.name = name;
         this.phone = phone;
+        this.displayName = displayName;
         this.address = address;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
@@ -48,6 +50,13 @@ public class CustomerUpdateProfileRequest {
     }
     public void setGender(boolean gender) {
         this.gender = gender;
+    }
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
     }
     
     

@@ -17,16 +17,19 @@ public class UserRepo {
     @Autowired 
     private JdbcTemplate jdbcTemplate;
 
-    private final RowMapper<User> userRowMapper = (rs, rowNum) -> new User(
-        rs.getString("id"),
-        rs.getString("username"),
-        rs.getString("hashPassword"),
-        rs.getString("role"),
-        rs.getString("email"),
-        rs.getString("avatarUrl"),
-        rs.getObject("createdAt", LocalDateTime.class),
-        rs.getObject("updatedAt", LocalDateTime.class)
-    );
+    private final RowMapper<User> userRowMapper = (rs, rowNum) -> {
+    User user = new User();
+    user.setId(rs.getString("id"));
+    user.setUsername(rs.getString("username"));
+    user.setHashPassword(rs.getString("hashPassword")); // Đảm bảo gán đúng vào thuộc tính password của User
+    user.setRole(rs.getString("role"));
+    user.setEmail(rs.getString("email"));
+    user.setDisplayName(rs.getString("displayName"));
+    user.setAvatarUrl(rs.getString("avatarUrl"));
+    user.setCreatedAt(rs.getObject("createdAt", LocalDateTime.class));
+    user.setUpdatedAt(rs.getObject("updatedAt", LocalDateTime.class));
+    return user;
+    };
 
     public List<User> getAllUserList() {
         String sql = "SELECT * FROM users ORDER BY id DESC";

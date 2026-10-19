@@ -4,6 +4,8 @@ package vn.doan.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.UserRepo;
+import vn.doan.config.ValidationException;
 import vn.doan.domain.Customer;
 import vn.doan.domain.User;
+import vn.doan.dto.request.ChangePasswordRequest;
 import vn.doan.dto.request.UserLoginRequest;
 import vn.doan.dto.request.UserRegisterRequest;
 import vn.doan.dto.response.UserResponse;
@@ -26,32 +30,40 @@ public class UserService {
     private final UserRepo userRepo;
     private final CustomerRepo customerRepo;
     private final PasswordEncoder passwordEncoder;
+    Map<String, String> errors = new HashMap<>();
 
     public UserService(UserRepo userRepo, CustomerRepo customerRepo, PasswordEncoder passwordEncoder) {
         this.userRepo = userRepo;
         this.customerRepo = customerRepo;
         this.passwordEncoder = passwordEncoder;
     }
+
+
+    
     
     @Transactional
     public UserResponse registerUser(UserRegisterRequest userRequest) {
 
         if (userRepo.existsByUsername(userRequest.getUsername())) {
-            throw new RuntimeException("Tên đăng nhập đã tồn tại!");
+            errors.put("username", "Tên đăng nhập đã tồn tại");
         }
         
         if (userRequest.getEmail() != null && !userRequest.getEmail().trim().isEmpty()) {
             if (userRepo.existsByEmail(userRequest.getEmail())) {
-                throw new RuntimeException("Email đã tồn tại!");
+                errors.put("email", "Email đã được sử dụng");
             }
         }
 
         if (userRequest.getPhone() != null && !userRequest.getPhone().trim().isEmpty()) {
             if (customerRepo.existsByPhone(userRequest.getPhone())) {
-                throw new RuntimeException("Số điện thoại đã tồn tại!");
+                errors.put("phone", "Số điện thoại đã được sử dụng");
             }
         }
-        
+
+        if (!errors.isEmpty()) {
+            throw new ValidationException(errors);
+        }
+            
         // Tạo 2 đối tượng, gán các thuộc tính rồi lưu xuống DB
         User newUser = new User();
 
@@ -63,6 +75,7 @@ public class UserService {
 
         newUser.setRole("CUSTOMER"); 
         newUser.setEmail(userRequest.getEmail());
+        newUser.setDisplayName(null);
         newUser.setAvatarUrl(null);
         newUser.setCreatedAt(LocalDateTime.now());
         newUser.setUpdatedAt(null);
@@ -93,34 +106,33 @@ public class UserService {
     }
 
     public UserResponse login(UserLoginRequest userLoginRequest) {
-        User user = userRepo.findByUsername(userLoginRequest.getUsername()).orElseThrow(() -> new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!"));
+        User user = userRepo.findByUsername(userLoginRequest.getUsername()).orElseThrow(() -> new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!"));
 
         // Kiểm tra mật khẩu
         boolean isPasswordMatch = passwordEncoder.matches(userLoginRequest.getPassword(), user.getHashPassword());
         if(!isPasswordMatch) {
-            throw new RuntimeException("Tài khoản hoặc mật khẩu không chính xác!");
+            throw new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!");
         }
         Optional<Customer> cus = customerRepo.findByUserId(user.getId());
 
         return new UserResponse(user.getId(), user.getUsername(), cus.get().getName(), user.getRole());
     }
 
-    public void changePassword(User currentUser, String presentPassword, String newPassword, String newPasswordConfirm) {
-        if (currentUser == null) {
-            throw new IllegalArgumentException("Người dùng hiện tại không được để trống!");
-        }
-        validateNewPassword(newPassword, newPasswordConfirm);
+    public void changePassword(String userId, ChangePasswordRequest request) {
+        Optional<User> currentUser = userRepo.findById(userId);
 
-        boolean isPasswordMatch = passwordEncoder.matches(presentPassword, currentUser.getHashPassword());
+        validateNewPassword(request.getNewPassword(), request.getConfirmPassword());
+
+        boolean isPasswordMatch = passwordEncoder.matches(request.getPresentPassword(), currentUser.get().getHashPassword());
         if(!isPasswordMatch) {
-            throw new RuntimeException("Mật khẩu hiện tại không chính xác!");
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác!");
         }
         // Băm mật khẩu mới
-        String encodedPassword = passwordEncoder.encode(newPassword);
+        String encodedPassword = passwordEncoder.encode(request.getNewPassword());
 
-        userRepo.updatePassword(currentUser.getId(), encodedPassword);
+        userRepo.updatePassword(currentUser.get().getId(), encodedPassword);
 
-        currentUser.setHashPassword(encodedPassword);
+        currentUser.get().setHashPassword(encodedPassword);
 
     }
 
@@ -129,7 +141,7 @@ public class UserService {
 
         Optional<User> account = userRepo.findByEmail(email.trim());
         if (account.isEmpty()) {
-            throw new RuntimeException("Không tìm thấy tài khoản phù hợp với email đã cung cấp!");
+            throw new IllegalArgumentException("Không tìm thấy tài khoản phù hợp với email đã cung cấp!");
         }
 
         return account.get().getUsername();
@@ -145,9 +157,9 @@ public class UserService {
         validateNewPassword(newPassword, newPasswordConfirm);
 
         User account = userRepo.findByUsername(username.trim())
-                .orElseThrow(() -> new RuntimeException("Thông tin xác minh tài khoản không chính xác!"));
+                .orElseThrow(() -> new IllegalArgumentException("Thông tin xác minh tài khoản không chính xác!"));
         if (account.getEmail() == null || !account.getEmail().equalsIgnoreCase(email.trim())) {
-            throw new RuntimeException("Thông tin xác minh tài khoản không chính xác!");
+            throw new IllegalArgumentException("Thông tin xác minh tài khoản không chính xác!");
         }
 
         String encodedPassword = passwordEncoder.encode(newPassword);

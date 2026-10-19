@@ -5,9 +5,9 @@ import java.time.LocalDateTime;
 
 public class Package implements Serializable{
     private static final long serialVersionUID = 1L;
+    private String id;
     private String name;
     private String description;
-    private String id;
     private long durationInDays;
     private long price;
     private boolean status;

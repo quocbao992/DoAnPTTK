@@ -1,35 +1,121 @@
 
 
 ### Biến môi trường
-@baseUrl = http://localhost:8080/api
+@baseUrl = http://localhost:3636/api
 
-### 1. Đăng nhập để nhận Cookie (Session)
-# REST Client tự động lưu cookie vào bộ nhớ cho các request bên dưới
-
-
-# @name loginRequest
-POST {{baseUrl}}/api/auth/login
+###Signup
+# @name registerRequest
+POST {{baseUrl}}/auth/signup
 Content-Type: application/json
 
 {
-  "username": "nguyenvana",
-  "password": "123"
+  "username" : "tantaidz",
+  "password" : "456789",
+  "name" : "ttai", 
+  "phone" : "0846550467",
+  "email" : "taidz@gmail.com",
+  "gender" : true
 }
 
-### 2. Xem thông tin cá nhân (Profile + Subscriptions)
+###Login
+# @name loginRequest
+
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "tantaidz",
+  "password": "123456"
+}
+
+###
+# @name Logout
+POST {{baseUrl}}/auth/logout
+
+
+### GetCart
+# @name GetCart
+GET {{baseUrl}}/cart
+
+
+### Add item
+# @name AddItem
+POST {{baseUrl}}/cart/add-item
+Content-Type: application/json
+
+{
+  "id" : "PKG_001",
+  "quantity" : 1,
+  "isPackage" : true
+}
+
+### Add item
+# @name AddItem
+POST {{baseUrl}}/cart/add-item
+Content-Type: application/json
+
+{
+  "id" : "PROD_001",
+  "quantity" : 2,
+  "isPackage" : false
+}
+  
+
+###
+# @name Updatequantity
+PUT {{baseUrl}}/cart/update-quantity
+Content-Type: application/json
+
+{
+  "id" : "PROD_001",
+  "quantity" : -1,
+  "isPackage" : false
+}
+
+
+###
+# @name ClearCart
+DELETE {{baseUrl}}/cart
+
+###
+# @name GetProfile
 GET {{baseUrl}}/customer/profile
 
-### 3. Cập nhật thông tin cá nhân
+###
+# @name UpdateProfile
 PUT {{baseUrl}}/customer/profile
 Content-Type: application/json
 
 {
-  "name": "Tô Tấn Tài",
-  "phone": "0987654321",
-  "address": "TP. Hồ Chí Minh",
-  "dateOfBirth": "2002-05-15",
-  "gender": true
+  "name" : null,
+  "phone" : "0987654321",
+  "address" : null,
+  "dateOfBirth" : null,
+  "gender" : true
 }
 
-### 4. Xem danh sách gói tập của tôi
-GET {{baseUrl}}/subscriptions/my-subscriptions
+### 
+# @name ChangePassword
+PUT {{baseUrl}}/customer/change-password
+Content-Type: application/json
+
+{
+  "presentPassword" : "123123",
+  "newPassword" : "123456",
+  "confirmPassword" : "123456"
+}
+
+
+###ADMIN
+# @name AdminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "password"
+}
+
+
+# @name GetCusomterList
+GET {{baseUrl}}/customer/admin/all
