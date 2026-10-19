@@ -1,0 +1,30 @@
+@baseUrl = http://localhost:3636/api
+
+# Bước 1: Khách bấm Mua -> Backend tạo đơn PENDING và sinh link VietQR
+POST {{baseUrl}}/payment
+Content-Type: application/json
+
+{
+  "orderId": "ORD-TEST-002",
+  "paymentMethod": "VIETQR"
+}
+
+# Bước 2. Xem trạng thái ban đầu của đơn (sẽ là PENDING)
+GET {{baseUrl}}/payment/status/ORD-TEST-002
+
+
+# Bước 3: Người dùng bấm nút "[Giả lập] Xác nhận đã thanh toán"
+POST {{baseUrl}}/payment/mock-success
+Content-Type: application/json
+
+{
+  "orderId": "ORD-TEST-002"
+}
+
+
+# Bước 4. Kiểm tra lại trạng thái sau khi bấm nút Giả lập (sẽ đổi thành PAID)
+GET {{baseUrl}}/payment/status/ORD-TEST-002
+
+
+# Bước 5. Kiểm tra hóa đơn tự động sinh sau khi thanh toán thành công
+GET {{baseUrl}}/invoices/order/ORD-TEST-002

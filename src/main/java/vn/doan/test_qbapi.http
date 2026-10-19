@@ -21,7 +21,7 @@ Content-Type: application/json
     "status": 1
 }
 ###
-PUT {{baseUrl}}/package/admin/update/PKG_d649332a
+PUT {{baseUrl}}/package/admin/update/PKG_d53477c4
 Content-Type: application/json
 
 {

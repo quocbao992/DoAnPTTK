@@ -24,49 +24,43 @@ public class PaymentController {
 
 
     /**
-     * API Tạo link thanh toán
+     * Khách bấm mua -> tạo giao dich PENDING và trả về thông tin checkout và ảnh QR
      */
-    @PostMapping("/create-url")
-    public ResponseEntity<?> createPaymentUrl(@RequestBody PaymentCreateRequest request) {
-        if (request.getOrderId() == null || request.getOrderId().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Mã đơn hàng không được để trống"));
-        }
-        if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Phương thức thanh toán không được để trống"));
-        }
-
-        String paymentUrl = paymentService.createPaymentUrl(request.getOrderId(), request.getPaymentMethod());
-        PaymentUrlResponse response = new PaymentUrlResponse(request.getOrderId(), paymentUrl);
-        return ResponseEntity.ok(response);
+    @PostMapping
+    public ResponseEntity<?> createPayment(@RequestBody PaymentCreateRequest request) {
+        Map<String, Object> responseData = paymentService.initiatePayment(request);
+        return ResponseEntity.ok(responseData);
     }
 
     /**
-     * API tiếp nhận kết quả webhook từ cổng thanh toán
+     * Nút giả lập xác nhận thanh toán -> trên frontend gọi API này
      */
-    @PostMapping("/callback")
-    public ResponseEntity<?> handlePaymentCallback(@RequestBody PaymentCallbackDTO callbackData) {
-        if (callbackData.getOrderId() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Dữ liệu callback không hợp lệ"));
+    @PostMapping("/mock-success")
+    public ResponseEntity<?> mockSuccess(@RequestBody Map<String, String> payload) {
+        String orderId = payload.get("orderId");
+        if (orderId == null || orderId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Thiếu orderId"));
         }
 
-        PaymentResult result = paymentService.handlePaymentCallback(callbackData);
-        if (result.getStatus() == PaymentStatus.SUCCESS) {
-            return ResponseEntity.ok(result);
+        boolean success = paymentService.confirmMockSuccess(orderId);
+        if (success) {
+            return ResponseEntity.ok(Map.of(
+                "status", "SUCCESS",
+                "message", "Thanh toán thành công (Mock)",
+                "orderId", orderId
+            ));
         } else {
-            return ResponseEntity.badRequest().body(result);
+            return ResponseEntity.badRequest().body(Map.of(
+                "status", "FAILED",
+                "message", "Không tìm thấy đơn hàng hoặc đơn đã thanh toán trước đó"
+            ));
         }
     }
 
-    // Tra cứu trạng thái thanh toán để Frontend tự reload
+    // Tra cứu trạng thái đơn hàng (để Frontend check nếu cần)
     @GetMapping("/status/{orderId}")
-    public ResponseEntity<?> getPaymentStatus(@PathVariable String orderId) {
-        List<Payment> payments = paymentService.findByOrderId(orderId);
-        if (payments.isEmpty()) {
-            return ResponseEntity.ok(Map.of("orderId", orderId, "status", "PENDING"));
-        }
-
-        // Lấy bản ghi thanh toán mới nhất
-        Payment latest = payments.get(payments.size() - 1);
-        return ResponseEntity.ok(Map.of("orderId", orderId, "status", latest.getPaymentStatus()));
+    public ResponseEntity<?> getStatus(@PathVariable String orderId) {
+        String status = paymentService.getPaymentStatusByOrderId(orderId);
+        return ResponseEntity.ok(Map.of("orderId", orderId, "status", status));
     }
 }
