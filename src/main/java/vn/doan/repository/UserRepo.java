@@ -43,20 +43,19 @@ public class UserRepo {
         }
     }
 
-  public void save(User user) {
-    String sql = "INSERT INTO users (id, username, hashPassword, email, displayName, avatarUrl, role, createdAt, updatedAt) " +
-                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    jdbcTemplate.update(sql,
-        user.getId(),
-        user.getUsername(),
-        user.getHashPassword(),
-        user.getEmail(),
-        user.getUsername(),
-        user.getAvatarUrl(),
-        user.getRole(),
-        LocalDateTime.now(),
-        LocalDateTime.now()
-    );
+    public void save(User user) {
+        String sql = "INSERT INTO users (id, username, hashPassword, email, avatarUrl, role, createdAt, updatedAt) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        jdbcTemplate.update(sql,
+            user.getId(),
+            user.getUsername(),
+            user.getHashPassword(),
+            user.getEmail(),
+            user.getAvatarUrl(),
+            user.getRole(),
+            LocalDateTime.now(),
+            LocalDateTime.now()
+        );
     }   
 
     public void update(User user) {
