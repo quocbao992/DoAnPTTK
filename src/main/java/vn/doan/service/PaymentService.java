@@ -64,20 +64,18 @@ public class PaymentService {
             // Truy vấn tổng tiền thực tế từ bảng đơn hàng theo orderId
             String querySql = "SELECT total_price FROM [orders] WHERE id = ?";
             Long actualAmount = jdbcTemplate.queryForObject(querySql, Long.class, request.getOrderId());
-        if (actualAmount != null && actualAmount > 0) {
-        amount = actualAmount;
-                }
-            } catch (Exception e) {
+            if (actualAmount != null && actualAmount > 0) {
+                amount = actualAmount;
+            }
+        } catch (Exception e) {
             // Nếu chưa tìm thấy đơn hoặc có lỗi đọc DB, giữ nguyên giá trị mặc định để không gián đoạn luồng tạo QR
-                }
-
-        try {
+        }
 
         // Lưu bản ghi Payment ở trạng thái PENDING ban đầu
         Payment payment = new Payment(
             UUID.randomUUID().toString(),
             request.getOrderId(),
-            defaultAmount,
+            amount, // Đã đổi defaultAmount thành amount
             method,
             PaymentStatus.PENDING,
             LocalDateTime.now()
@@ -90,7 +88,7 @@ public class PaymentService {
         String accName = URLEncoder.encode(ACCOUNT_NAME, StandardCharsets.UTF_8);
         String qrImageUrl = String.format(
             "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
-            BANK_ID, ACCOUNT_NO, defaultAmount, memo, accName
+            BANK_ID, ACCOUNT_NO, amount, memo, accName // Đã đổi defaultAmount thành amount
         );
 
         // Đường dẫn trang thanh toán trả về cho Frontend
@@ -109,14 +107,17 @@ public class PaymentService {
             throw new IllegalArgumentException("Mã đơn hàng không được để trống");
         }
 
-        // Cập nhật trạng thái Payment sang SUCCESS/PAID
+        // Cập nhật trạng thái Payment sang SUCCESS
         int rows = paymentRepository.updateStatus(orderId, PaymentStatus.SUCCESS);
+        if (rows <= 0) {
+            return false; // Tránh chạy kích hoạt nếu không có đơn hàng tương ứng
+        }
+
         // Cập nhật trạng thái đơn hàng sang COMPLETED
         String updateOrderSql = "UPDATE [orders] SET status = ? WHERE id = ?";
         try {
             jdbcTemplate.update(updateOrderSql, OrderStatus.COMPLETED.name(), orderId);
         } catch (Exception e) {
-            // Dự phòng nếu tên bảng trong DB là "order" chứ không phải "orders"
             jdbcTemplate.update("UPDATE [order] SET status = ? WHERE id = ?", OrderStatus.COMPLETED.name(), orderId);
         }
 
