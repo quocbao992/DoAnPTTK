@@ -189,4 +189,17 @@ public class PaymentService {
         return new PaymentResult(PaymentStatus.FAILED,
                 "Giao dịch thanh toán thất bại", callbackData.getOrderId());
     }
+
+    @Transactional(readOnly = true)
+    public String getPaymentStatusByOrderId(String orderId) {
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException("Mã đơn hàng không được để trống");
+        }
+        List<Payment> list = paymentRepository.findByOrderId(orderId);
+        if (list.isEmpty()) {
+            return "NOT_FOUND";
+        }
+        Payment latest = list.get(list.size() - 1);
+        return latest.getPaymentStatus() != null ? latest.getPaymentStatus().name() : "PENDING";
+    }
 }
