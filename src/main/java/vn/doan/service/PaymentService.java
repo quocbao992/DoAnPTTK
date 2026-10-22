@@ -39,7 +39,7 @@ public class PaymentService {
     private static final String BANK_ID = "MB"; 
     private static final String ACCOUNT_NO = "0375859041";
     private static final String ACCOUNT_NAME = "NGUYEN NHAT HUY";
-    private static final int PAYMENT_TIMEOUT_MINUTES = 30;
+    private static final int PAYMENT_TIMEOUT_MINUTES = 60;
 
     /**
      * 1. Khách bấm Mua -> Kiểm tra phương thức, tạo đơn PENDING và sinh link VietQR
