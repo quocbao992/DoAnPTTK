@@ -8,9 +8,7 @@ import vn.doan.domain.Payment;
 import vn.doan.domain.enums.OrderStatus;
 import vn.doan.domain.enums.PaymentMethod;
 import vn.doan.domain.enums.PaymentStatus;
-import vn.doan.dto.request.PaymentCallbackDTO;
 import vn.doan.dto.request.PaymentCreateRequest;
-import vn.doan.dto.response.PaymentResult;
 import vn.doan.dto.response.PaymentUrlResponse;
 import vn.doan.repository.PaymentRepository;
 

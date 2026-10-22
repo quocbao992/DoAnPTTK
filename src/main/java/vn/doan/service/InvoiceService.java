@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.doan.domain.Invoices;
 import vn.doan.repository.InvoicesRepository;
-import vn.doan.repository.PaymentRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -17,9 +16,6 @@ public class InvoiceService {
 
     @Autowired 
     private InvoicesRepository invoicesRepository; 
-
-    @Autowired
-    private PaymentRepository paymentRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate; 
