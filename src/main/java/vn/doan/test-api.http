@@ -1,7 +1,7 @@
 
 
 ### Biến môi trường
-@baseUrl = http://localhost:8080/api
+@baseUrl = http://localhost:3636/api
 
 ### 1. Đăng nhập để nhận Cookie (Session)
 # REST Client tự động lưu cookie vào bộ nhớ cho các request bên dưới

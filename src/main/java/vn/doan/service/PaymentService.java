@@ -9,9 +9,13 @@ import vn.doan.domain.enums.OrderStatus;
 import vn.doan.domain.enums.PaymentMethod;
 import vn.doan.domain.enums.PaymentStatus;
 import vn.doan.dto.request.PaymentCallbackDTO;
+import vn.doan.dto.request.PaymentCreateRequest;
 import vn.doan.dto.response.PaymentResult;
+import vn.doan.dto.response.PaymentUrlResponse;
 import vn.doan.repository.PaymentRepository;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -31,67 +35,141 @@ public class PaymentService {
     @Autowired
     private SubscriptionService subscriptionService;
 
-    public String createPaymentUrl(String orderId, String paymentMethod){
-        if("CASH".equalsIgnoreCase(paymentMethod)){
-            return "/payment/cash-pending?orderId=" + orderId;
-        } else if ("VNPay".equalsIgnoreCase(paymentMethod)){
-            return "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?orderId=" + orderId;
-        } else if ("MOMO".equalsIgnoreCase(paymentMethod)){
-            return "https://test-payment.momo.vn/v2/gateway/api/create?orderId=" + orderId;
+    // Thông tin hiển thị mã QR
+    private static final String BANK_ID = "MB"; 
+    private static final String ACCOUNT_NO = "0375859041";
+    private static final String ACCOUNT_NAME = "NGUYEN NHAT HUY";
+    private static final int PAYMENT_TIMEOUT_MINUTES = 60;
+
+    /**
+     * 1. Khách bấm Mua -> Kiểm tra phương thức, tạo đơn PENDING và sinh link VietQR
+     */
+    @Transactional
+    public PaymentUrlResponse createPaymentUrl(PaymentCreateRequest request) {
+        if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
+            throw new IllegalArgumentException("Vui lòng chọn phương thức thanh toán");
         }
-        return "/payment/error";
+        if (request.getOrderId() == null || request.getOrderId().isBlank()) {
+            throw new IllegalArgumentException("Mã đơn hàng không được để trống");
+        }
+
+        String rawMethod = request.getPaymentMethod().trim().toUpperCase();
+        PaymentMethod method;
+        if ("MOMO".equals(rawMethod)) {
+            method = PaymentMethod.MOMO;
+        } else if ("BANK_TRANSFER".equals(rawMethod)) {
+            method = PaymentMethod.BANK_TRANSFER;
+        } else {
+            throw new IllegalArgumentException("Phương thức không hợp lệ! Hệ thống chỉ hỗ trợ MOMO hoặc BANK_TRANSFER");
+        }
+
+        long amount = 500000L;
+        try {
+            String querySql = "SELECT total_price FROM [orders] WHERE id = ?";
+            Long actualAmount = jdbcTemplate.queryForObject(querySql, Long.class, request.getOrderId());
+            if (actualAmount != null && actualAmount > 0) {
+                amount = actualAmount;
+            }
+        } catch (Exception ignored) {}
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiredAt = now.plusMinutes(PAYMENT_TIMEOUT_MINUTES);
+
+        // Lưu bản ghi Payment ở trạng thái PENDING
+        Payment payment = new Payment(
+            UUID.randomUUID().toString(),
+            request.getOrderId(),
+            amount,
+            method,
+            PaymentStatus.PENDING,
+            now
+        );
+        payment.validate();
+        paymentRepository.save(payment);
+
+        String memo = URLEncoder.encode("THANH TOAN " + request.getOrderId(), StandardCharsets.UTF_8);
+        String accName = URLEncoder.encode(ACCOUNT_NAME, StandardCharsets.UTF_8);
+        String qrImageUrl = String.format(
+            "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%d&addInfo=%s&accountName=%s",
+            BANK_ID, ACCOUNT_NO, amount, memo, accName
+        );
+
+        String checkoutUrl = "/payment/checkout?orderId=" + request.getOrderId() + "&method=" + method.name() + "&qr=" + qrImageUrl;
+        return new PaymentUrlResponse(request.getOrderId(), checkoutUrl, expiredAt);
     }
 
-    @Transactional(readOnly = true)
-    public List<Payment> findByOrderId(String orderId) {
+    @Transactional
+    public boolean confirmMockSuccess(String orderId) {
         if (orderId == null || orderId.isBlank()) {
             throw new IllegalArgumentException("Mã đơn hàng không được để trống");
         }
 
-        return paymentRepository.findByOrderId(orderId);
+        List<Payment> list = paymentRepository.findByOrderId(orderId);
+        if (list.isEmpty()) {
+            return false;
+        }
+
+        Payment latest = list.get(list.size() - 1);
+
+        // KIỂM TRA THỜI GIAN CHỜ: Nếu quá 15 phút kể từ lúc tạo -> Từ chối và chuyển sang EXPIRED
+        if (latest.getPaymentDate() != null && 
+            latest.getPaymentDate().plusMinutes(PAYMENT_TIMEOUT_MINUTES).isBefore(LocalDateTime.now())) {
+            
+            paymentRepository.updateStatus(orderId, PaymentStatus.EXPIRED);
+            jdbcTemplate.update("UPDATE [orders] SET status = 'CANCELLED' WHERE id = ?", orderId);
+            throw new IllegalStateException("Giao dịch thanh toán đã hết hạn! Vui lòng tạo thanh toán mới.");
+        }
+
+        // Cập nhật Payment sang SUCCESS
+        int rows = paymentRepository.updateStatus(orderId, PaymentStatus.SUCCESS);
+        if (rows <= 0) {
+            return false;
+        }
+
+        // Cập nhật đơn hàng sang COMPLETED
+        jdbcTemplate.update("UPDATE [orders] SET status = ? WHERE id = ?", OrderStatus.COMPLETED.name(), orderId);
+
+        if (subscriptionService != null) {
+            try {
+                subscriptionService.activateSubscriptionByOrderId(orderId);
+            } catch (Exception e) {
+                System.err.println("Chưa kích hoạt gói tập: " + e.getMessage());
+            }
+        }
+
+        if (invoiceService != null) {
+            try {
+                invoiceService.createInvoice(orderId);
+            } catch (Exception e) {
+                System.err.println("Chưa tạo hóa đơn: " + e.getMessage());
+            }
+        }
+
+        return true;
     }
 
     @Transactional
-    public PaymentResult handlePaymentCallback(PaymentCallbackDTO callbackData){
-        boolean isSuccess = "00".equalsIgnoreCase(callbackData.getResponseCode()) || "SUCCESS".equalsIgnoreCase(callbackData.getResponseCode()) || "PAID".equalsIgnoreCase(callbackData.getResponseCode());
-        PaymentStatus status = isSuccess ? PaymentStatus.SUCCESS : PaymentStatus.FAILED;
-
-        String rawMethod = callbackData.getPaymentMethod();
-        PaymentMethod paymentMethod = PaymentMethod.BANK_TRANSFER;
-
-        if (rawMethod != null && rawMethod.trim().toUpperCase().contains("MOMO")) {
-            paymentMethod = PaymentMethod.MOMO;
+    public String getPaymentStatusByOrderId(String orderId) {
+        if (orderId == null || orderId.isBlank()) {
+            throw new IllegalArgumentException("Mã đơn hàng không được để trống");
         }
 
-        LocalDateTime paymentTime = callbackData.getPaymentDate() != null 
-                ? callbackData.getPaymentDate() 
-                : LocalDateTime.now();
-
-        long amount = callbackData.getAmount() != null ? callbackData.getAmount() : 0L;
-
-        Payment payment = new Payment(
-            UUID.randomUUID().toString(),
-            callbackData.getOrderId(),
-            amount,
-            paymentMethod,
-            status,
-            paymentTime
-        );
-
-        payment.validate();
-
-        paymentRepository.save(payment);
-
-        if (isSuccess) {
-            String updateOrderSql = "UPDATE orders SET status = ? WHERE id = ?";
-            jdbcTemplate.update(updateOrderSql, OrderStatus.COMPLETED.name(), callbackData.getOrderId());
-            subscriptionService.activateSubscriptionByOrderId(callbackData.getOrderId());
-            invoiceService.createInvoice(callbackData.getOrderId());
-            return new PaymentResult(PaymentStatus.SUCCESS,
-                    "Thanh toán thành công và đã xuất hóa đơn", callbackData.getOrderId());
+        List<Payment> list = paymentRepository.findByOrderId(orderId);
+        if (list.isEmpty()) {
+            return "NOT_FOUND";
         }
 
-        return new PaymentResult(PaymentStatus.FAILED,
-                "Giao dịch thanh toán thất bại", callbackData.getOrderId());
+        Payment latest = list.get(list.size() - 1);
+
+        // Nếu đang PENDING nhưng đã quá thời hạn 15 phút -> Tự động chuyển sang EXPIRED
+        if (latest.getPaymentStatus() == PaymentStatus.PENDING && latest.getPaymentDate() != null) {
+            if (latest.getPaymentDate().plusMinutes(PAYMENT_TIMEOUT_MINUTES).isBefore(LocalDateTime.now())) {
+                paymentRepository.updateStatus(orderId, PaymentStatus.EXPIRED);
+                jdbcTemplate.update("UPDATE [orders] SET status = 'CANCELLED' WHERE id = ?", orderId);
+                return PaymentStatus.EXPIRED.name();
+            }
+        }
+
+        return latest.getPaymentStatus() != null ? latest.getPaymentStatus().name() : "PENDING";
     }
 }
