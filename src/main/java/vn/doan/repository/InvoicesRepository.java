@@ -7,11 +7,11 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import vn.doan.domain.Invoices;
 
-import java.util.List;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
-@SuppressWarnings("null")
 
+@SuppressWarnings("null")
 @Repository 
 public class InvoicesRepository {
 
@@ -58,18 +58,18 @@ public class InvoicesRepository {
     }
 
     public int update(Invoices invoices) {
-    String sql = "UPDATE invoices SET totalPaid = ?, issuedDate = ? WHERE id = ?";
-    return jdbcTemplate.update(sql,
-        invoices.getTotalPaid(),
-        invoices.getIssuedDate(),
-        invoices.getId());
+        String sql = "UPDATE invoices SET totalPaid = ?, issuedDate = ? WHERE id = ?";
+        return jdbcTemplate.update(sql,
+            invoices.getTotalPaid(),
+            invoices.getIssuedDate(),
+            invoices.getId());
     }
 
-    public List<Invoices> findByCustomerId(String customerId){
+    public List<Invoices> findByCustomerId(String customerId) {
         String sql = "SELECT i.* FROM invoices i " +
-                 "INNER JOIN orders o ON i.orderId = o.id " +
-                 "WHERE o.customerId = ? " +
-                 "ORDER BY i.issuedDate DESC";
-    return jdbcTemplate.query(sql, invoicesRowMapper, customerId);
+                     "INNER JOIN [orders] o ON i.orderId = o.id " +
+                     "WHERE o.customerId = ? " +
+                     "ORDER BY i.issuedDate DESC";
+        return jdbcTemplate.query(sql, invoicesRowMapper, customerId);
     }
 }
