@@ -11,6 +11,10 @@ export class PackageApi {
     return Array.isArray(data) ? data.map(item => new GymPackage(item)) : [];
   }
 
+  async getAll() {
+    return this.getAllActive();
+  }
+
   async getById(packageId) {
     const data = await httpClient.get(`${this.endpoint}/${packageId}`);
     return new GymPackage(data);

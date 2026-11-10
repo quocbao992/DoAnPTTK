@@ -7,18 +7,20 @@ public class UserRegisterRequest {
     private String phone;
     private String email;
     private boolean gender;
+    private String address;
+    private String dateOfBirth;
 
-
-    
     public UserRegisterRequest(){}
     
-    public UserRegisterRequest(String username, String password, String name, String phone, String email, boolean gender) {
+    public UserRegisterRequest(String username, String password, String name, String phone, String email, boolean gender, String address, String dateOfBirth) {
         this.username = username;
         this.password = password;
         this.name = name;
         this.phone = phone;
         this.email = email;
         this.gender = gender;
+        this.address = address;
+        this.dateOfBirth = dateOfBirth;
     }
     
     public String getUsername() {
@@ -63,14 +65,27 @@ public class UserRegisterRequest {
     
     
     
-        public boolean getGender() {
-            return gender;
-        }
-    
-        public void setGender(boolean gender) {
-            this.gender = gender;
-        }
-    
-    
+    public boolean getGender() {
+        return gender;
+    }
 
+    public void setGender(boolean gender) {
+        this.gender = gender;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(String dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+    }
 }

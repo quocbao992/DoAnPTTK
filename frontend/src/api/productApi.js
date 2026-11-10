@@ -11,6 +11,10 @@ export class ProductApi {
     return Array.isArray(data) ? data.map(item => new Product(item)) : [];
   }
 
+  async getAll() {
+    return this.getAllActive();
+  }
+
   async getById(productId) {
     const data = await httpClient.get(`${this.endpoint}/${productId}`);
     return new Product(data);

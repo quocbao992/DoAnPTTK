@@ -1,6 +1,7 @@
 package vn.doan.repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,9 +29,45 @@ public class CustomerRepo {
         rs.getString("phone")
     );
 
+    private final RowMapper<Customer> cusWithSubscriptionRowMapper = (rs, rowNum) -> {
+        Customer c = new Customer(
+            rs.getString("id"),
+            rs.getString("userId"),
+            rs.getString("name"),
+            rs.getObject("dateOfBirth", LocalDate.class),
+            rs.getBoolean("gender"),
+            rs.getString("address"),
+            rs.getString("phone")
+        );
+        c.setPackageName(rs.getString("packageName"));
+        c.setStartDate(rs.getObject("startDate", LocalDateTime.class));
+        c.setEndDate(rs.getObject("endDate", LocalDateTime.class));
+        c.setSubscriptionStatus(rs.getString("subscriptionStatus"));
+        Object daysObj = rs.getObject("daysRemaining");
+        if (daysObj != null) {
+            c.setDaysRemaining(((Number) daysObj).intValue());
+        }
+        return c;
+    };
+
     public List<Customer> findAllCustomers() {
-        String sql = "SELECT * FROM customer ORDER BY id DESC";
-        return jdbcTemplate.query(sql, cusRowMapper);
+        String sql = "SELECT c.id, c.userId, c.name, c.dateOfBirth, c.gender, c.address, c.phone, " +
+                     "       s.packageName, s.startDate, s.endDate, s.status AS subscriptionStatus, s.daysRemaining " +
+                     "FROM customer c " +
+                     "OUTER APPLY ( " +
+                     "    SELECT TOP 1 sub.id, sub.packageId, pkg.name AS packageName, sub.startDate, sub.endDate, sub.status, " +
+                     "           CASE " +
+                     "               WHEN sub.status = 'ACTIVE' AND sub.endDate > GETDATE() " +
+                     "                   THEN DATEDIFF(day, GETDATE(), sub.endDate) " +
+                     "               ELSE 0 " +
+                     "           END AS daysRemaining " +
+                     "    FROM subscription sub " +
+                     "    LEFT JOIN package pkg ON sub.packageId = pkg.id " +
+                     "    WHERE sub.customerId = c.id AND sub.status = 'ACTIVE' AND sub.endDate >= GETDATE() " +
+                     "    ORDER BY sub.endDate DESC " +
+                     ") s " +
+                     "ORDER BY c.id DESC";
+        return jdbcTemplate.query(sql, cusWithSubscriptionRowMapper);
     }
 
     public Optional<Customer> findById(String id){

@@ -1,5 +1,6 @@
 package vn.doan.service;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,10 +92,31 @@ public class OrderService {
             throw new IllegalArgumentException("Danh sách sản phẩm không được để trống!");
         }
 
+        // Đảm bảo customerId hợp lệ trong bảng customer (tránh lỗi Foreign Key constraint fk_orders_customer)
+        String validCustomerId = customerId;
+        if (cusRepo != null && customerId != null) {
+            var cusByUserId = cusRepo.findByUserId(customerId);
+            if (cusByUserId.isPresent()) {
+                validCustomerId = cusByUserId.get().getId();
+            } else {
+                var cusById = cusRepo.findById(customerId);
+                if (cusById.isEmpty()) {
+                    String newCusId = "CUS_" + UUID.randomUUID().toString().substring(0, 8);
+                    Customer newCus = new Customer();
+                    newCus.setId(newCusId);
+                    newCus.setUserId(customerId);
+                    newCus.setName("Khách hàng " + customerId);
+                    newCus.setGender(true);
+                    cusRepo.save(newCus);
+                    validCustomerId = newCusId;
+                }
+            }
+        }
+
         String generatedOrderId = "ORD_" + UUID.randomUUID().toString().substring(0, 8);
         Order newOrder = new Order();
         newOrder.setId(generatedOrderId);
-        newOrder.setCustomerId(customerId);
+        newOrder.setCustomerId(validCustomerId);
         newOrder.setStatus(OrderStatus.PENDING);
         newOrder.setCreatedAt(LocalDateTime.now());
 
@@ -138,7 +160,11 @@ public class OrderService {
         if (customerId == null || customerId.isBlank()) {
             throw new IllegalArgumentException("Mã khách hàng không được để trống!");
         }
-        return orderRepo.findByCustomerId(customerId);
+        List<Order> list = orderRepo.findByCustomerId(customerId);
+        if (list == null || list.isEmpty()) {
+            list = orderRepo.findByUserId(customerId);
+        }
+        return list != null ? list : Collections.emptyList();
     }
 
 }

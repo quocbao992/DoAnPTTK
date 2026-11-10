@@ -9,7 +9,7 @@ cd D:\CongNghePhanMem\DoAn\frontend
 npm install
 npm run dev
 ```
-Truy cập: `http://localhost:3000` (Backend chạy ở `http://localhost:8080`).
+Truy cập: `http://localhost:3636` (Backend chạy ở `http://localhost:8080`).
 
 ---
 

@@ -63,7 +63,7 @@ public class PaymentService {
 
         long amount = 500000L;
         try {
-            String querySql = "SELECT total_price FROM [orders] WHERE id = ?";
+            String querySql = "SELECT totalAmount FROM [orders] WHERE id = ?";
             Long actualAmount = jdbcTemplate.queryForObject(querySql, Long.class, request.getOrderId());
             if (actualAmount != null && actualAmount > 0) {
                 amount = actualAmount;

@@ -15,6 +15,7 @@ export class HttpClient {
 
     const config = {
       ...options,
+      credentials: "include",
       headers
     };
 

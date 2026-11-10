@@ -30,7 +30,7 @@ public class InvoiceService {
         // Lấy tổng tiền đơn hàng
         long totalPaid = 500000L;
         try {
-            Long amount = jdbcTemplate.queryForObject("SELECT total_price FROM [orders] WHERE id = ?", Long.class, orderId);
+            Long amount = jdbcTemplate.queryForObject("SELECT totalAmount FROM [orders] WHERE id = ?", Long.class, orderId);
             if (amount != null && amount > 0) {
                 totalPaid = amount;
             }

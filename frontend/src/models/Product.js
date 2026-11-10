@@ -5,7 +5,7 @@ export class Product {
     this.price = Number(data.price) || 0;
     this.stockQuantity = Number(data.stockQuantity) || 0;
     this.description = data.description || "";
-    this.imageUrl = data.imageUrl || "https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=500&q=80";
+    this.imageUrl = data.imageUrl || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=500";
     this.status = Boolean(data.status);
   }
 

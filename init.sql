@@ -223,9 +223,9 @@ IF NOT EXISTS (SELECT 1 FROM dbo.users WHERE id = 'US_ADMIN')
 BEGIN
     INSERT INTO dbo.users (id, username, hashPassword, role, email, avatarUrl, createdAt, updatedAt)
     VALUES 
-    ('US_ADMIN', 'admin', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_ADMIN', 'admin@doan.vn', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
-    ('US_USER01', 'nguyenvana', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'vana@gmail.com', 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
-    ('US_USER02', 'tranthib', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd0P1R2sOz32P9fy', 'ROLE_USER', 'thib@gmail.com', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME());
+    ('US_ADMIN', 'admin', '$2a$10$NcNwn0OxN2fqLyFXAIQpr.bGM6qussJvsuuAW0bFe1qOtQumFfbbG', 'ROLE_ADMIN', 'admin@doan.vn', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
+    ('US_USER01', 'nguyenvana', '$2a$10$NcNwn0OxN2fqLyFXAIQpr.bGM6qussJvsuuAW0bFe1qOtQumFfbbG', 'ROLE_USER', 'vana@gmail.com', 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME()),
+    ('US_USER02', 'tranthib', '$2a$10$NcNwn0OxN2fqLyFXAIQpr.bGM6qussJvsuuAW0bFe1qOtQumFfbbG', 'ROLE_USER', 'thib@gmail.com', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150', SYSUTCDATETIME(), SYSUTCDATETIME());
     PRINT N'Đã thêm dữ liệu mẫu bảng users.';
 END
 GO
@@ -234,6 +234,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.customer WHERE id = 'CUS_001')
 BEGIN
     INSERT INTO dbo.customer (id, userId, name, dateOfBirth, gender, address, phone)
     VALUES 
+    ('CUS_ADMIN', 'US_ADMIN', N'Quản Trị Viên Hệ Thống', '1990-01-01', 1, N'Trụ sở WebGym, Q.1, TP.HCM', '0909999999'),
     ('CUS_001', 'US_USER01', N'Nguyễn Văn A', '1995-05-15', 1, N'123 Đường Lê Lợi, Phường Bến Nghé, Quận 1, TP.HCM', '0901234567'),
     ('CUS_002', 'US_USER02', N'Trần Thị B', '1998-10-20', 0, N'456 Đường Nguyễn Huệ, Quận 1, TP.HCM', '0987654321');
     PRINT N'Đã thêm dữ liệu mẫu bảng customer.';
