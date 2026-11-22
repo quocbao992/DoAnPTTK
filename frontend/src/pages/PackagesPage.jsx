@@ -38,8 +38,8 @@ export default function PackagesPage({ onNavigate }) {
       <div className="container">
         <div className="page-header">
           <div>
-            <h2>Bảng Giá Gói Tập Gym & Thể Hình</h2>
-            <p className="subtitle">Lựa chọn gói tập phù hợp để bắt đầu hành trình nâng cao thể chất tại WebGym</p>
+            <h2>Gói Tập WebGym</h2>
+            <p className="subtitle">Chọn gói tập phù hợp</p>
           </div>
 
           <div className="filter-group">
@@ -55,20 +55,20 @@ export default function PackagesPage({ onNavigate }) {
               className={`filter-btn ${filter === "VIP" ? "active" : ""}`}
               onClick={() => setFilter("VIP")}
             >
-              Gói VIP Đặc Quyền
+              Gói VIP
             </button>
             <button
               type="button"
               className={`filter-btn ${filter === "STANDARD" ? "active" : ""}`}
               onClick={() => setFilter("STANDARD")}
             >
-              Gói Tiêu Chuẩn
+              Tiêu chuẩn
             </button>
           </div>
         </div>
 
         {loading && (
-          <div className="status-box loading-box">Đang tải danh sách gói tập từ máy chủ...</div>
+          <div className="status-box loading-box">Đang tải gói tập...</div>
         )}
 
         {error && (

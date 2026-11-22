@@ -1,9 +1,13 @@
 import React from 'react';
-import { IconPackage, IconClock } from './common/Icons.jsx';
+import { IconClock } from './common/Icons.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useNotification } from '../context/NotificationContext.jsx';
 
 export default function PackageCard({ pkg, onSelect }) {
   const { addToCart } = useCart();
+  const { user, isAuthenticated } = useAuth();
+  const { showLoginRequired } = useNotification();
   const isVip = typeof pkg.isVip === 'function' ? pkg.isVip() : (pkg.price >= 3000000 || (pkg.durationInDays >= 365));
 
   const formatPrice = (val) => {
@@ -11,7 +15,17 @@ export default function PackageCard({ pkg, onSelect }) {
   };
 
   const handleRegister = () => {
-    addToCart(pkg, true, 1);
+    if (!isAuthenticated || !user) {
+      showLoginRequired('Bạn cần đăng nhập để tiếp tục.');
+      return;
+    }
+
+    const res = addToCart(pkg, true, 1);
+    if (!res.success && res.requiresAuth) {
+      showLoginRequired('Bạn cần đăng nhập để tiếp tục.');
+      return;
+    }
+
     if (onSelect) {
       onSelect(pkg);
     }
@@ -24,7 +38,7 @@ export default function PackageCard({ pkg, onSelect }) {
       </div>
 
       <h3 className="package-title">{pkg.name}</h3>
-      <p className="package-desc">{pkg.description || 'Gói tập luyện thể hình đầy đủ trang thiết bị hiện đại tại WebGym.'}</p>
+      <p className="package-desc">{pkg.description || 'Quyền lợi hội viên WebGym.'}</p>
 
       <div className="package-duration">
         <IconClock size={16} />
@@ -40,7 +54,7 @@ export default function PackageCard({ pkg, onSelect }) {
         className="btn-card-action"
         onClick={handleRegister}
       >
-        Đăng Ký Gói Này
+        Đăng ký gói
       </button>
     </div>
   );

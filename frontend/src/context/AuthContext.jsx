@@ -18,10 +18,23 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const res = await authApi.login({ username, password });
+      if (!res || !res.userId) {
+        authApi.clearSession();
+        setUser(null);
+        return {
+          success: false,
+          error: "Tài khoản không tồn tại hoặc thông tin đăng nhập không hợp lệ!"
+        };
+      }
       setUser(res);
       return { success: true, data: res };
     } catch (err) {
-      return { success: false, error: err.message || "Đăng nhập thất bại" };
+      authApi.clearSession();
+      setUser(null);
+      return {
+        success: false,
+        error: err.data?.message || err.data?.error || err.message || "Đăng nhập thất bại"
+      };
     } finally {
       setLoading(false);
     }
@@ -33,7 +46,10 @@ export const AuthProvider = ({ children }) => {
       const res = await authApi.register(registerData);
       return { success: true, data: res };
     } catch (err) {
-      return { success: false, error: err.message || "Đăng ký thất bại" };
+      return {
+        success: false,
+        error: err.data?.message || err.data?.error || err.message || "Đăng ký thất bại"
+      };
     } finally {
       setLoading(false);
     }
@@ -50,7 +66,7 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     loading,
-    isAuthenticated: Boolean(user),
+    isAuthenticated: Boolean(user && user.userId),
     isAdmin,
     role,
     login,
@@ -69,4 +85,3 @@ export const useAuth = () => {
   }
   return context;
 };
-

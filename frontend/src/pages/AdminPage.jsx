@@ -15,6 +15,7 @@ import {
   IconCheck,
   IconX,
   IconEye,
+  IconEyeOff,
   IconRefresh,
   IconClock,
   IconAlertCircle,
@@ -31,11 +32,19 @@ import { promotionApi } from "../api/promotionApi.js";
 import { userApi } from "../api/userApi.js";
 import { analyticsApi } from "../api/analyticsApi.js";
 import { authApi } from "../api/authApi.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useProducts } from "../context/ProductContext.jsx";
+import { useNotification } from "../context/NotificationContext.jsx";
+import ChangePasswordCard from "../components/common/ChangePasswordCard.jsx";
+import { validateFullName, validatePhone } from "../utils/validators.js";
+import { normalizeVietnamese } from "../utils/textNormalize.js";
 
 export default function AdminPage({ onNavigate }) {
+  const { user } = useAuth();
+  const { refreshProducts } = useProducts();
+  const { showError, showSuccess, showConfirm, showPrompt } = useNotification();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState({ type: "", text: "" });
 
   // 1. Dữ liệu Dashboard
   const [summary, setSummary] = useState({
@@ -130,8 +139,11 @@ export default function AdminPage({ onNavigate }) {
   }, [activeTab]);
 
   const showNotification = (text, type = "success") => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice({ type: "", text: "" }), 4000);
+    if (type === "error") {
+      showError(text);
+    } else {
+      showSuccess(text);
+    }
   };
 
   const loadTabData = async (tab) => {
@@ -171,6 +183,22 @@ export default function AdminPage({ onNavigate }) {
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val || 0);
+  };
+
+  const getOrderStatusBadge = (status) => {
+    if (status === "COMPLETED" || status === "SUCCESS") {
+      return { text: "Đã thanh toán", className: "badge-success" };
+    }
+    if (status === "PENDING") {
+      return { text: "Chờ thanh toán", className: "badge-warning" };
+    }
+    if (status === "CANCELLED") {
+      return { text: "Đã hủy", className: "badge-danger" };
+    }
+    if (status === "EXPIRED") {
+      return { text: "Hết hạn", className: "badge-danger" };
+    }
+    return { text: "Không xác định", className: "badge-neutral" };
   };
 
   // ==========================================
@@ -239,19 +267,43 @@ export default function AdminPage({ onNavigate }) {
       }
       setShowProductModal(false);
       loadTabData("products");
+      refreshProducts();
     } catch (err) {
       showNotification(err.message || "Lỗi lưu sản phẩm", "error");
     }
   };
 
-  const handleDeleteProduct = async (id) => {
-    if (!window.confirm("Bạn có chắc chắn muốn ngừng bán sản phẩm này?")) return;
+  const handleToggleProductStatus = async (prod) => {
+    const isCurrentlyActive = prod.status !== false;
+    const confirmed = await showConfirm({
+      title: isCurrentlyActive ? "Tạm ẩn sản phẩm" : "Mở bán lại sản phẩm",
+      message: isCurrentlyActive
+        ? "Bạn có chắc chắn muốn tạm ẩn (ngừng bán) sản phẩm này?"
+        : "Bạn có chắc chắn muốn mở bán lại sản phẩm này?",
+      confirmText: isCurrentlyActive ? "Tạm ẩn" : "Mở bán lại",
+      cancelText: "Hủy",
+      danger: isCurrentlyActive
+    });
+    if (!confirmed) return;
     try {
-      await productApi.delete(id);
-      showNotification("Đã ngừng bán sản phẩm thành công!");
+      if (isCurrentlyActive) {
+        await productApi.delete(prod.id);
+        showNotification("Đã tạm ẩn sản phẩm.");
+      } else {
+        await productApi.update(prod.id, {
+          name: prod.name,
+          price: Number(prod.price),
+          stockQuantity: Number(prod.stockQuantity),
+          description: prod.description || "",
+          imageUrl: prod.imageUrl || "",
+          status: true
+        });
+        showNotification("Đã mở bán lại sản phẩm.");
+      }
       loadTabData("products");
+      refreshProducts();
     } catch (err) {
-      showNotification(err.message || "Lỗi xóa sản phẩm", "error");
+      showNotification(err.message || "Lỗi cập nhật trạng thái sản phẩm", "error");
     }
   };
 
@@ -326,19 +378,26 @@ export default function AdminPage({ onNavigate }) {
   const handleConfirmPayment = async (orderId) => {
     try {
       await paymentApi.mockSuccess(orderId);
-      await orderApi.updateOrderStatus(orderId, "COMPLETED").catch(() => {});
       showNotification(`Xác nhận thanh toán đơn #${orderId} thành công!`);
       loadTabData("payments");
+      refreshProducts();
     } catch (err) {
       showNotification(err.message || "Lỗi xác nhận thanh toán", "error");
     }
   };
 
   const handleCancelOrder = async (orderId) => {
-    const reason = window.prompt("Nhập lý do hủy đơn hàng:", "Khách hàng yêu cầu hủy");
-    if (!reason) return;
+    const reason = await showPrompt({
+      title: "Hủy đơn hàng",
+      message: "Nhập lý do hủy đơn hàng:",
+      defaultValue: "Khách hàng yêu cầu hủy",
+      placeholder: "Lý do hủy...",
+      confirmText: "Xác nhận hủy",
+      cancelText: "Đóng"
+    });
+    if (!reason || !reason.trim()) return;
     try {
-      await orderApi.cancelOrder(orderId, reason);
+      await orderApi.cancelOrder(orderId, reason.trim());
       showNotification(`Đã hủy đơn hàng #${orderId}!`);
       loadTabData("payments");
     } catch (err) {
@@ -348,16 +407,23 @@ export default function AdminPage({ onNavigate }) {
 
   const handleViewInvoice = async (orderId) => {
     try {
-      let inv = null;
-      try {
-        inv = await invoiceApi.getByOrderId(orderId);
-      } catch {}
-
       let ordDetails = null;
       try {
         ordDetails = await orderApi.getOrderDetails(orderId);
       } catch {
         ordDetails = orders.find((o) => o.id === orderId);
+      }
+
+      const isPaid =
+        ordDetails?.paid === true ||
+        ordDetails?.status === "COMPLETED" ||
+        ordDetails?.status === "SUCCESS";
+
+      let inv = null;
+      if (isPaid) {
+        try {
+          inv = await invoiceApi.getByOrderId(orderId);
+        } catch {}
       }
 
       let customerName = "Hội viên WebGym";
@@ -369,10 +435,13 @@ export default function AdminPage({ onNavigate }) {
       }
 
       setSelectedInvoice({
-        invoiceNumber: inv?.invoiceNumber || "HD" + Date.now().toString().slice(-8),
+        invoiceNumber: inv?.invoiceNumber || ordDetails?.invoiceNumber || (isPaid ? `HD-${orderId}` : "Chưa xuất hóa đơn"),
         orderId: orderId,
+        status: ordDetails?.status || "PENDING",
+        paid: isPaid,
         customerName: customerName,
-        totalPaid: inv?.totalPaid || ordDetails?.totalAmount || 0,
+        totalAmount: ordDetails?.totalAmount || 0,
+        totalPaid: isPaid ? (inv?.totalPaid ?? ordDetails?.totalPaid ?? ordDetails?.totalAmount ?? 0) : (inv?.totalPaid ?? ordDetails?.totalPaid ?? 0),
         issuedDate: inv?.issuedDate || ordDetails?.createdAt || new Date().toISOString(),
         items: ordDetails?.items || []
       });
@@ -436,8 +505,15 @@ export default function AdminPage({ onNavigate }) {
     }
   };
 
-  const handleDeletePromo = (id) => {
-    if (!window.confirm("Bạn có chắc muốn xóa mã khuyến mãi này?")) return;
+  const handleDeletePromo = async (id) => {
+    const confirmed = await showConfirm({
+      title: "Xóa mã khuyến mãi",
+      message: "Bạn có chắc muốn xóa mã khuyến mãi này?",
+      confirmText: "Xóa",
+      cancelText: "Hủy",
+      danger: true
+    });
+    if (!confirmed) return;
     try {
       promotionApi.delete(id);
       showNotification("Đã xóa mã khuyến mãi thành công!");
@@ -451,7 +527,14 @@ export default function AdminPage({ onNavigate }) {
   // XỬ LÝ KHÁCH HÀNG & TÀI KHOẢN
   // ==========================================
   const handleDeleteCustomer = async (userId) => {
-    if (!window.confirm("Bạn có chắc muốn xóa hội viên này?")) return;
+    const confirmed = await showConfirm({
+      title: "Xóa hội viên",
+      message: "Bạn có chắc muốn xóa hội viên này?",
+      confirmText: "Xóa",
+      cancelText: "Hủy",
+      danger: true
+    });
+    if (!confirmed) return;
     try {
       await customerApi.deleteCustomer(userId);
       showNotification("Xóa hội viên thành công!");
@@ -464,21 +547,37 @@ export default function AdminPage({ onNavigate }) {
   const handleCreateUser = async (e) => {
     e.preventDefault();
     try {
+      const nameError = validateFullName(userForm.fullName);
+      if (nameError) {
+        showNotification(nameError, "error");
+        return;
+      }
+
+      const phoneError = validatePhone(userForm.phone, { required: true });
+      if (phoneError) {
+        showNotification(phoneError, "error");
+        return;
+      }
+
       if (!userForm.password || userForm.password.length < 6) {
         showNotification("Mật khẩu phải từ 6 ký tự trở lên!", "error");
         return;
       }
 
-      userApi.createUser(userForm);
+      userApi.createUser({
+        ...userForm,
+        fullName: userForm.fullName.trim(),
+        phone: userForm.phone.trim()
+      });
 
       // Đồng bộ đăng ký vào database Spring Boot nếu có
       try {
         await authApi.register({
-          username: userForm.username,
+          username: userForm.username.trim(),
           password: userForm.password,
-          name: userForm.fullName,
-          email: userForm.email,
-          phone: userForm.phone,
+          name: userForm.fullName.trim(),
+          email: userForm.email ? userForm.email.trim() : "",
+          phone: userForm.phone.trim(),
           gender: userForm.gender,
           address: userForm.address,
           dateOfBirth: userForm.dateOfBirth
@@ -487,7 +586,7 @@ export default function AdminPage({ onNavigate }) {
         console.warn("Đồng bộ backend DB:", backendErr.message);
       }
 
-      showNotification("Tạo tài khoản quản trị/nhân viên mới thành công!");
+      showNotification("Tạo tài khoản mới thành công!");
       setShowUserModal(false);
       setUserForm({
         username: "",
@@ -589,7 +688,9 @@ export default function AdminPage({ onNavigate }) {
               </tr>
             </thead>
             <tbody>
-              {orders.slice(0, 5).map((ord) => (
+              {orders.slice(0, 5).map((ord) => {
+                const statusBadge = getOrderStatusBadge(ord.status);
+                return (
                 <tr key={ord.id}>
                   <td><strong>#{ord.id}</strong></td>
                   <td>{ord.customerId}</td>
@@ -597,16 +698,8 @@ export default function AdminPage({ onNavigate }) {
                     {formatPrice(ord.totalAmount)}
                   </td>
                   <td>
-                    <span
-                      className={`badge ${
-                        ord.status === "COMPLETED" || ord.status === "SUCCESS"
-                          ? "badge-success"
-                          : ord.status === "PENDING"
-                          ? "badge-warning"
-                          : "badge-danger"
-                      }`}
-                    >
-                      {ord.status}
+                    <span className={`badge ${statusBadge.className}`}>
+                      {statusBadge.text}
                     </span>
                   </td>
                   <td>{ord.createdAt ? new Date(ord.createdAt).toLocaleDateString("vi-VN") : "Hôm nay"}</td>
@@ -616,7 +709,7 @@ export default function AdminPage({ onNavigate }) {
                         <button
                           type="button"
                           className="btn-icon-action"
-                          title="Xác nhận thanh toán ngay"
+                          title="Xác nhận thanh toán"
                           onClick={() => handleConfirmPayment(ord.id)}
                         >
                           <IconCheck size={16} color="#10b981" />
@@ -633,7 +726,8 @@ export default function AdminPage({ onNavigate }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {orders.length === 0 && (
                 <tr>
                   <td colSpan="6" style={{ textAlign: "center", padding: "24px", color: "var(--color-text-muted)" }}>
@@ -650,8 +744,9 @@ export default function AdminPage({ onNavigate }) {
 
   // Tab 2: Quản lý Sản phẩm
   const renderProducts = () => {
+    const normalizedSearch = normalizeVietnamese(productSearch);
     const filtered = products.filter((p) => {
-      const matchSearch = (p.name || "").toLowerCase().includes(productSearch.toLowerCase());
+      const matchSearch = !normalizedSearch || normalizeVietnamese(p.name || "").includes(normalizedSearch);
       if (productFilter === "IN_STOCK") return matchSearch && Number(p.stockQuantity) > 0;
       if (productFilter === "OUT_OF_STOCK") return matchSearch && Number(p.stockQuantity) <= 0;
       if (productFilter === "ACTIVE") return matchSearch && p.status !== false;
@@ -747,11 +842,15 @@ export default function AdminPage({ onNavigate }) {
                       </button>
                       <button
                         type="button"
-                        className="btn-icon-action delete"
-                        title="Ngừng bán sản phẩm"
-                        onClick={() => handleDeleteProduct(prod.id)}
+                        className="btn-icon-action"
+                        title={prod.status !== false ? "Tạm ẩn (ngừng bán)" : "Mở bán lại"}
+                        onClick={() => handleToggleProductStatus(prod)}
                       >
-                        <IconTrash size={16} />
+                        {prod.status !== false ? (
+                          <IconEyeOff size={16} color="#f59e0b" />
+                        ) : (
+                          <IconEye size={16} color="#10b981" />
+                        )}
                       </button>
                     </div>
                   </td>
@@ -904,9 +1003,9 @@ export default function AdminPage({ onNavigate }) {
               onChange={(e) => setOrderStatusFilter(e.target.value)}
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chờ thanh toán (PENDING)</option>
-              <option value="COMPLETED">Đã thanh toán (COMPLETED)</option>
-              <option value="CANCELLED">Đã hủy (CANCELLED)</option>
+              <option value="PENDING">Chờ thanh toán</option>
+              <option value="COMPLETED">Đã thanh toán</option>
+              <option value="CANCELLED">Đã hủy</option>
             </select>
           </div>
 
@@ -930,23 +1029,17 @@ export default function AdminPage({ onNavigate }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((ord) => (
+              {filtered.map((ord) => {
+                const statusBadge = getOrderStatusBadge(ord.status);
+                return (
                 <tr key={ord.id}>
                   <td><strong>#{ord.id}</strong></td>
                   <td>{ord.customerId}</td>
                   <td>{ord.items ? ord.items.length : 1} mục</td>
                   <td style={{ fontWeight: 700, color: "var(--color-primary)" }}>{formatPrice(ord.totalAmount)}</td>
                   <td>
-                    <span
-                      className={`badge ${
-                        ord.status === "COMPLETED" || ord.status === "SUCCESS"
-                          ? "badge-success"
-                          : ord.status === "PENDING"
-                          ? "badge-warning"
-                          : "badge-danger"
-                      }`}
-                    >
-                      {ord.status}
+                    <span className={`badge ${statusBadge.className}`}>
+                      {statusBadge.text}
                     </span>
                   </td>
                   <td>{ord.createdAt ? new Date(ord.createdAt).toLocaleDateString("vi-VN") : "Hôm nay"}</td>
@@ -957,7 +1050,7 @@ export default function AdminPage({ onNavigate }) {
                           type="button"
                           className="btn-icon-action"
                           style={{ borderColor: "#a7f3d0", color: "#059669" }}
-                          title="Xác nhận thanh toán (Mock Success)"
+                          title="Xác nhận thanh toán"
                           onClick={() => handleConfirmPayment(ord.id)}
                         >
                           <IconCheck size={16} />
@@ -984,7 +1077,8 @@ export default function AdminPage({ onNavigate }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan="7" style={{ textAlign: "center", padding: "30px", color: "var(--color-text-muted)" }}>
@@ -1258,7 +1352,17 @@ export default function AdminPage({ onNavigate }) {
             type="button"
             className="btn-admin-action"
             onClick={() => {
-              setUserForm({ username: "", fullName: "", email: "", role: "STAFF" });
+              setUserForm({
+                username: "",
+                password: "",
+                fullName: "",
+                email: "",
+                phone: "",
+                address: "",
+                gender: true,
+                dateOfBirth: "",
+                role: "STAFF"
+              });
               setShowUserModal(true);
             }}
           >
@@ -1329,19 +1433,21 @@ export default function AdminPage({ onNavigate }) {
   const getTabTitle = () => {
     switch (activeTab) {
       case "products":
-        return { title: "Quản Lý Sản Phẩm & Phụ Kiện", desc: "Quản lý danh mục Whey, bình lắc, phụ kiện và tình trạng kho hàng" };
+        return { title: "Quản Lý Sản Phẩm", desc: "Danh mục sản phẩm & tồn kho" };
       case "packages":
-        return { title: "Quản Lý Gói Tập Gym", desc: "Cấu hình bảng giá gói tập, thời hạn theo ngày và đặc quyền hội viên" };
+        return { title: "Quản Lý Gói Tập", desc: "Bảng giá & thời hạn gói tập" };
       case "payments":
-        return { title: "Quản Lý Thanh Toán & Đơn Hàng", desc: "Duyệt giao dịch, tra cứu hóa đơn và cập nhật tiến trình thanh toán" };
+        return { title: "Thanh Toán & Đơn Hàng", desc: "Duyệt giao dịch & tra cứu hóa đơn" };
       case "promotions":
-        return { title: "Quản Lý Khuyến Mãi (Promotions)", desc: "Thiết lập mã giảm giá, voucher ưu đãi cho khách hàng thanh toán" };
+        return { title: "Khuyến Mãi", desc: "Mã giảm giá & voucher" };
       case "customers":
-        return { title: "Quản Lý Khách Hàng & Hội Viên", desc: "Hồ sơ cá nhân, ngày sinh, giới tính và lịch sử hội viên WebGym" };
+        return { title: "Khách Hàng & Hội Viên", desc: "Hồ sơ & gói tập hội viên" };
       case "accounts":
-        return { title: "Quản Lý Tài Khoản & Phân Quyền", desc: "Quản lý tài khoản Admin, Huấn luyện viên, Nhân viên và Hội viên" };
+        return { title: "Tài Khoản & Phân Quyền", desc: "Tài khoản nhân viên, Admin & hội viên" };
+      case "password":
+        return { title: "Đổi Mật Khẩu", desc: "Cập nhật mật khẩu tài khoản quản trị" };
       default:
-        return { title: "Bảng Điều Khiển Quản Trị Hệ Thống", desc: "Tổng quan các số liệu kinh doanh, sản phẩm, gói tập và giao dịch" };
+        return { title: "Tổng Quan Hệ Thống", desc: "Số liệu kinh doanh & giao dịch" };
     }
   };
 
@@ -1369,6 +1475,15 @@ export default function AdminPage({ onNavigate }) {
             <div className="admin-actions-wrap">
               <button
                 type="button"
+                className={activeTab === "password" ? "btn-admin-action" : "btn-outline-action"}
+                onClick={() => setActiveTab("password")}
+              >
+                <IconAccounts size={16} />
+                Đổi mật khẩu
+              </button>
+
+              <button
+                type="button"
                 className="btn-outline-action"
                 onClick={() => loadTabData(activeTab)}
                 title="Làm mới dữ liệu"
@@ -1379,19 +1494,9 @@ export default function AdminPage({ onNavigate }) {
             </div>
           </div>
 
-          {/* Thông báo Alert */}
-          {notice.text && (
-            <div
-              className={`status-box ${notice.type === "error" ? "error-box" : "loading-box"}`}
-              style={{ textAlign: "left", marginBottom: "18px" }}
-            >
-              {notice.text}
-            </div>
-          )}
-
           {/* Nội dung tab */}
           {loading ? (
-            <div className="status-box loading-box">Đang xử lý dữ liệu hệ thống...</div>
+            <div className="status-box loading-box">Đang tải dữ liệu...</div>
           ) : (
             <>
               {activeTab === "dashboard" && renderDashboard()}
@@ -1401,6 +1506,7 @@ export default function AdminPage({ onNavigate }) {
               {activeTab === "promotions" && renderPromotions()}
               {activeTab === "customers" && renderCustomers()}
               {activeTab === "accounts" && renderAccounts()}
+              {activeTab === "password" && <ChangePasswordCard userId={user?.userId || user?.id} />}
             </>
           )}
         </div>
@@ -1468,7 +1574,7 @@ export default function AdminPage({ onNavigate }) {
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="Nhập đường dẫn https://... hoặc tải ảnh bên cạnh"
+                      placeholder="URL hình ảnh (https://...)"
                       value={productForm.imageUrl}
                       onChange={(e) => setProductForm({ ...productForm, imageUrl: e.target.value })}
                     />
@@ -1758,7 +1864,14 @@ export default function AdminPage({ onNavigate }) {
                 <div><strong>Khách hàng:</strong> {selectedInvoice.customerName || "Hội viên WebGym"}</div>
                 <div><strong>Ngày xuất:</strong> {selectedInvoice.issuedDate ? new Date(selectedInvoice.issuedDate).toLocaleString("vi-VN") : "Hôm nay"}</div>
                 <div style={{ gridColumn: "span 2" }}>
-                  <strong>Trạng thái:</strong> <span className="badge badge-success">ĐÃ THANH TOÁN ĐỦ</span>
+                  <strong>Trạng thái:</strong>{" "}
+                  {selectedInvoice.paid ? (
+                    <span className="badge badge-success">ĐÃ THANH TOÁN ĐỦ</span>
+                  ) : selectedInvoice.status === "PENDING" ? (
+                    <span className="badge badge-warning">CHỜ THANH TOÁN (CHƯA THANH TOÁN)</span>
+                  ) : (
+                    <span className="badge badge-danger">ĐÃ HỦY</span>
+                  )}
                 </div>
               </div>
 

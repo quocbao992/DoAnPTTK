@@ -1,5 +1,10 @@
+const DEFAULT_API_BASE_URL =
+  typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE_URL
+    ? import.meta.env.VITE_API_BASE_URL
+    : "";
+
 export class HttpClient {
-  constructor(baseUrl = "") {
+  constructor(baseUrl = DEFAULT_API_BASE_URL) {
     this.baseUrl = baseUrl;
   }
 
@@ -32,7 +37,12 @@ export class HttpClient {
       } catch {
         errorData = { message: response.statusText };
       }
-      const error = new Error(errorData.message || "Lỗi yêu cầu máy chủ");
+      const message =
+        errorData?.message ||
+        errorData?.error ||
+        response.statusText ||
+        "Lỗi yêu cầu máy chủ";
+      const error = new Error(message);
       error.status = response.status;
       error.data = errorData;
       throw error;
@@ -42,7 +52,15 @@ export class HttpClient {
       return null;
     }
 
-    return await response.json();
+    const text = await response.text();
+    if (!text) {
+      return null;
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
   }
 
   get(endpoint, headers = {}) {
@@ -62,4 +80,4 @@ export class HttpClient {
   }
 }
 
-export const httpClient = new HttpClient("");
+export const httpClient = new HttpClient();

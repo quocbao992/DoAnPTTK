@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @SuppressWarnings("null")
-@Repository 
+@Repository
 public class PaymentRepository {
 
     @Autowired
@@ -68,14 +68,24 @@ public class PaymentRepository {
     public List<Payment> findByPaymentStatus(PaymentStatus paymentStatus) {
         String sql = "SELECT * FROM payment WHERE paymentStatus = ?";
         return jdbcTemplate.query(
-            sql, 
-            paymentRowMapper, 
+            sql,
+            paymentRowMapper,
             paymentStatus != null ? paymentStatus.name() : null
         );
     }
-    
+
     public int updateStatus(String orderId, PaymentStatus status) {
         String sql = "UPDATE payment SET paymentStatus = ? WHERE orderId = ?";
         return jdbcTemplate.update(sql, status != null ? status.name() : null, orderId);
+    }
+
+    public int updatePendingStatus(String orderId, PaymentStatus status) {
+        String sql = "UPDATE payment SET paymentStatus = ? WHERE orderId = ? AND paymentStatus = 'PENDING'";
+        return jdbcTemplate.update(sql, status != null ? status.name() : null, orderId);
+    }
+
+    public int updateStatusById(String paymentId, PaymentStatus status, LocalDateTime paymentDate) {
+        String sql = "UPDATE payment SET paymentStatus = ?, paymentDate = ? WHERE id = ? AND paymentStatus = 'PENDING'";
+        return jdbcTemplate.update(sql, status != null ? status.name() : null, paymentDate, paymentId);
     }
 }

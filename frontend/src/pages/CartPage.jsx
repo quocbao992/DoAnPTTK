@@ -1,17 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useProducts } from "../context/ProductContext.jsx";
+import { useNotification } from "../context/NotificationContext.jsx";
 import { orderApi } from "../api/orderApi.js";
 import { paymentApi } from "../api/paymentApi.js";
 import {
   IconTrash,
   IconCheck,
-  IconPayment,
-  IconPromotion,
   IconX,
-  IconRefresh,
   IconAlertCircle
 } from "../components/common/Icons.jsx";
+import OrderCountdown, { resolveDeadlineMs } from "../components/common/OrderCountdown.jsx";
 
 export default function CartPage({ onNavigate }) {
   const {
@@ -19,22 +19,38 @@ export default function CartPage({ onNavigate }) {
     updateQuantity,
     removeFromCart,
     clearCart,
+    syncProductStocks,
     subtotal,
     discountAmount,
     finalTotal,
     appliedPromotion,
     applyVoucher,
-    removeVoucher,
-    voucherError
+    removeVoucher
   } = useCart();
 
   const { isAuthenticated, user } = useAuth();
+  const { refreshProducts } = useProducts();
+  const { showError, showSuccess, showLoginRequired } = useNotification();
   const [voucherCode, setVoucherCode] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
   const [loading, setLoading] = useState(false);
   const [paymentModalData, setPaymentModalData] = useState(null);
-  const [paymentResult, setPaymentResult] = useState(null); // { status: 'SUCCESS' | 'FAILED', message: '' }
-  const [errorMessage, setErrorMessage] = useState("");
+  const [paymentResult, setPaymentResult] = useState(null);
+  const [paymentExpired, setPaymentExpired] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      onNavigate("home");
+      return;
+    }
+
+    refreshProducts().then((latest) => {
+      if (Array.isArray(latest) && latest.length > 0) {
+        syncProductStocks(latest);
+      }
+    });
+  }, [isAuthenticated, user, refreshProducts, syncProductStocks]);
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val || 0);
@@ -42,26 +58,54 @@ export default function CartPage({ onNavigate }) {
 
   const handleApplyVoucher = (e) => {
     e.preventDefault();
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      return;
+    }
     if (!voucherCode.trim()) return;
-    applyVoucher(voucherCode);
+    const res = applyVoucher(voucherCode);
+    if (res?.success) {
+      showSuccess(res.message || "Áp dụng mã giảm giá thành công.");
+    } else if (res?.message) {
+      showError(res.message, "Mã giảm giá");
+    }
+  };
+
+  const handleQuantityChange = (item, delta) => {
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      return;
+    }
+    const nextQty = item.quantity + delta;
+    const res = updateQuantity(item.id, item.isPackage, nextQty);
+    if (!res.success) {
+      if (res.requiresAuth) {
+        showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+        return;
+      }
+      showError(res.error, "Giới hạn tồn kho");
+    }
   };
 
   const handleCheckout = async () => {
-    setErrorMessage("");
-    if (!isAuthenticated) {
-      alert("Vui lòng đăng nhập trước khi tiến hành thanh toán đơn hàng!");
-      onNavigate("login");
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
       return;
     }
 
     if (items.length === 0) {
-      setErrorMessage("Giỏ hàng của bạn đang trống!");
+      showError("Giỏ hàng của bạn đang trống.", "Giỏ hàng trống");
       return;
     }
 
     setLoading(true);
     try {
-      const customerId = user?.userId || user?.id || "CUS_001";
+      const latestProducts = await refreshProducts();
+      if (Array.isArray(latestProducts) && latestProducts.length > 0) {
+        syncProductStocks(latestProducts);
+      }
+
+      const customerId = user?.userId || user?.id;
       const orderItemsPayload = items.map((item) => ({
         packageId: item.isPackage ? item.id : null,
         productId: !item.isPackage ? item.id : null,
@@ -74,117 +118,131 @@ export default function CartPage({ onNavigate }) {
         items: orderItemsPayload
       });
 
-      const orderId = orderRes?.id || "ORD_" + Date.now().toString().slice(-6);
+      const orderId = orderRes?.id;
+      if (!orderId) {
+        throw new Error("Không nhận được mã đơn hàng từ máy chủ!");
+      }
 
+      const orderTotal = orderRes?.totalAmount !== undefined ? Number(orderRes.totalAmount) : finalTotal;
       let qrCodeUrl = "";
-      try {
-        const payRes = await paymentApi.createPayment(orderId, paymentMethod);
-        if (payRes && payRes.paymentUrl) {
-          const match = payRes.paymentUrl.match(/qr=([^&]+)/);
-          if (match && match[1]) {
-            qrCodeUrl = decodeURIComponent(match[1]);
-          }
+      const payRes = await paymentApi.createPayment(orderId, paymentMethod);
+      if (payRes?.qrCodeUrl) {
+        qrCodeUrl = payRes.qrCodeUrl;
+      } else if (payRes?.paymentUrl) {
+        const match = payRes.paymentUrl.match(/qr=([^&]+)/);
+        if (match && match[1]) {
+          qrCodeUrl = decodeURIComponent(match[1]);
         }
-      } catch (payErr) {
-        console.warn("Lỗi sinh link thanh toán:", payErr);
       }
 
       if (!qrCodeUrl && paymentMethod === "BANK_TRANSFER") {
-        qrCodeUrl = `https://img.vietqr.io/image/MB-0375859041-compact2.png?amount=${finalTotal}&addInfo=THANH+TOAN+${orderId}&accountName=NGUYEN+NHAT+HUY`;
+        qrCodeUrl = `https://img.vietqr.io/image/MB-0375859041-compact2.png?amount=${orderTotal}&addInfo=THANH+TOAN+${orderId}&accountName=NGUYEN+NHAT+HUY`;
       }
 
+      const deadlineMs =
+        resolveDeadlineMs(payRes) ||
+        resolveDeadlineMs(orderRes) ||
+        Date.now() + 5 * 60 * 1000;
+
+      setPaymentExpired(false);
       setPaymentModalData({
         orderId: orderId,
-        total: finalTotal,
+        total: orderTotal,
         paymentMethod: paymentMethod,
-        qrCodeUrl: qrCodeUrl
+        qrCodeUrl: qrCodeUrl,
+        deadlineMs
       });
       setPaymentResult(null);
-
       clearCart();
     } catch (err) {
       console.error("Lỗi đặt hàng:", err);
-      setErrorMessage(err.message || "Không thể tạo đơn hàng. Vui lòng thử lại!");
+      const errMsg = err.data?.message || err.data?.error || err.message || "Không thể tạo đơn hàng. Vui lòng thử lại!";
+      showError(errMsg, "Lỗi đặt hàng");
     } finally {
       setLoading(false);
     }
   };
 
+  const handleClosePaymentModal = () => {
+    setPaymentModalData(null);
+    setPaymentResult(null);
+    setPaymentExpired(false);
+  };
 
-  const handleSimulatePayment = async (forceSuccess = false) => {
-    if (!paymentModalData?.orderId) return;
+  const handlePaymentExpired = () => {
+    setPaymentExpired(true);
+    setPaymentResult({
+      status: "FAILED",
+      message: "Đơn hàng đã quá 5 phút và tự động bị hủy."
+    });
+    showError("Đơn hàng đã quá 5 phút và tự động bị hủy.", "Hết hạn thanh toán");
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!paymentModalData?.orderId || paymentExpired) return;
 
     setLoading(true);
     setPaymentResult(null);
 
-    const isSuccess = forceSuccess ? true : Math.random() < 0.6;
-
-    setTimeout(async () => {
-      if (isSuccess) {
-        try {
-          await paymentApi.mockSuccess(paymentModalData.orderId);
-          await orderApi.updateOrderStatus(paymentModalData.orderId, "COMPLETED").catch(() => {});
-
-          setPaymentResult({
-            status: "SUCCESS",
-            rateInfo: forceSuccess ? "Xác nhận tức thì: 100% Thành công" : "Tỷ lệ xác suất: 60% Thành công",
-            message: "Giao dịch thanh toán thành công! Gói tập và đơn hàng của bạn đã được kích hoạt."
-          });
-        } catch (apiErr) {
-          setPaymentResult({
-            status: "SUCCESS",
-            rateInfo: "Thành công (Mô phỏng)",
-            message: "Thanh toán giả lập thành công!"
-          });
-        }
-      } else {
-        setPaymentResult({
-          status: "FAILED",
-          rateInfo: "Tỷ lệ xác suất: 40% Thất bại",
-          message: "Giao dịch không thành công do số dư tài khoản không đủ hoặc kết nối thanh toán bị từ chối."
-        });
+    try {
+      const res = await paymentApi.confirmPayment(paymentModalData.orderId);
+      await refreshProducts();
+      const successMsg = res?.message || "Thanh toán thành công!";
+      setPaymentResult({
+        status: "SUCCESS",
+        message: successMsg
+      });
+      showSuccess(successMsg);
+    } catch (apiErr) {
+      const msg = apiErr.data?.message || apiErr.data?.error || apiErr.message || "Thanh toán thất bại. Vui lòng thử lại.";
+      if (msg.toLowerCase().includes("quá hạn") || msg.toLowerCase().includes("hủy")) {
+        setPaymentExpired(true);
       }
+      setPaymentResult({
+        status: "FAILED",
+        message: msg
+      });
+      showError(msg, "Thanh toán thất bại");
+      await refreshProducts();
+    } finally {
       setLoading(false);
-    }, 800);
+    }
   };
+
+  if (!isAuthenticated || !user) {
+    return null;
+  }
 
   return (
     <div className="page cart-page">
       <div className="container">
         <div className="page-header">
           <div>
-            <h2>Giỏ Hàng & Thanh Toán Dịch Vụ</h2>
-            <p className="subtitle">Kiểm tra các gói tập và thực phẩm bổ sung trước khi tiến hành thanh toán</p>
+            <h2>Giỏ Hàng</h2>
+            <p className="subtitle">Kiểm tra đơn hàng trước khi thanh toán</p>
           </div>
         </div>
 
-        {errorMessage && (
-          <div className="status-box error-box" style={{ marginBottom: "20px" }}>
-            {errorMessage}
-          </div>
-        )}
-
-        {items.length === 0 && !paymentModalData ? (
+        {items.length === 0 ? (
           <div className="status-box empty-box" style={{ padding: "48px 24px" }}>
-            <h3 style={{ marginBottom: "10px", color: "var(--color-text-main)" }}>Giỏ hàng của bạn đang trống</h3>
+            <h3 style={{ marginBottom: "10px", color: "var(--color-text-main)" }}>Giỏ hàng đang trống</h3>
             <p style={{ color: "var(--color-text-secondary)", marginBottom: "20px" }}>
-              Hãy chọn gói tập hoặc thực phẩm thể hình để bắt đầu tập luyện ngay hôm nay.
+              Chọn gói tập hoặc sản phẩm để bắt đầu.
             </p>
             <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
               <button type="button" className="btn-admin-action" onClick={() => onNavigate("packages")}>
-                Xem Bảng Giá Gói Tập
+                Xem Gói Tập
               </button>
               <button type="button" className="btn-outline-action" onClick={() => onNavigate("products")}>
-                Cửa Hàng Thực Phẩm
+                Cửa Hàng
               </button>
             </div>
           </div>
         ) : (
           <div className="cart-layout">
-            {/* Cột trái: Danh sách mặt hàng */}
             <div className="cart-items-panel">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", paddingBottom: "10px", borderBottom: "1px solid var(--color-border)" }}>
-                <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Các mặt hàng đã chọn ({items.length})</h3>
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Sản phẩm & Gói tập ({items.length})</h3>
                 <button
                   type="button"
                   style={{ color: "var(--color-danger)", fontSize: "13px" }}
@@ -194,61 +252,71 @@ export default function CartPage({ onNavigate }) {
                 </button>
               </div>
 
-              {items.map((item) => (
-                <div key={`${item.id}-${item.isPackage}`} className="cart-item-row">
-                  <div className="cart-item-info">
-                    <div className="cart-item-name">{item.name}</div>
-                    <div className="cart-item-type">
-                      {item.isPackage ? "Gói tập thể hình" : "Thực phẩm bổ sung & Phụ kiện"}
-                    </div>
-                    <div className="cart-item-price">{formatPrice(item.price)}</div>
-                  </div>
+              {items.map((item) => {
+                const key = `${item.id}-${item.isPackage}`;
+                return (
+                  <div key={key} style={{ borderBottom: "1px solid var(--color-border)" }}>
+                    <div className="cart-item-row" style={{ borderBottom: "none" }}>
+                      <div className="cart-item-info">
+                        <div className="cart-item-name">{item.name}</div>
+                        <div className="cart-item-type">
+                          {item.isPackage ? "Gói tập" : "Sản phẩm"}
+                          {!item.isPackage && item.stockQuantity !== null && item.stockQuantity !== undefined && (
+                            <span style={{ color: "var(--color-text-muted)", marginLeft: "8px" }}>
+                              (Kho còn: {item.stockQuantity})
+                            </span>
+                          )}
+                        </div>
+                        <div className="cart-item-price">{formatPrice(item.price)}</div>
+                      </div>
 
-                  {/* Điều khiển số lượng */}
-                  {!item.isPackage ? (
-                    <div className="qty-control">
+                      {!item.isPackage ? (
+                        <div className="qty-control">
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            aria-label="Giảm số lượng"
+                            onClick={() => handleQuantityChange(item, -1)}
+                          >
+                            -
+                          </button>
+                          <span className="qty-num">{item.quantity}</span>
+                          <button
+                            type="button"
+                            className="qty-btn"
+                            aria-label="Tăng số lượng"
+                            onClick={() => handleQuantityChange(item, 1)}
+                          >
+                            +
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="badge badge-info" style={{ alignSelf: "center" }}>1 kỳ</span>
+                      )}
+
+                      <div style={{ fontWeight: 600, color: "var(--color-text-main)", minWidth: "100px", textAlign: "right" }}>
+                        {formatPrice(item.price * item.quantity)}
+                      </div>
+
                       <button
                         type="button"
-                        className="qty-btn"
-                        onClick={() => updateQuantity(item.id, false, item.quantity - 1)}
+                        className="btn-icon-action delete"
+                        title="Xóa"
+                        onClick={() => removeFromCart(item.id, item.isPackage)}
                       >
-                        -
-                      </button>
-                      <span className="qty-num">{item.quantity}</span>
-                      <button
-                        type="button"
-                        className="qty-btn"
-                        onClick={() => updateQuantity(item.id, false, item.quantity + 1)}
-                      >
-                        +
+                        <IconTrash size={16} />
                       </button>
                     </div>
-                  ) : (
-                    <span className="badge badge-info" style={{ alignSelf: "center" }}>Gói đăng ký 1 kỳ</span>
-                  )}
-
-                  <div style={{ fontWeight: 600, color: "var(--color-text-main)", minWidth: "100px", textAlign: "right" }}>
-                    {formatPrice(item.price * item.quantity)}
                   </div>
-
-                  <button
-                    type="button"
-                    className="btn-icon-action delete"
-                    title="Xóa món này"
-                    onClick={() => removeFromCart(item.id, item.isPackage)}
-                  >
-                    <IconTrash size={16} />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {/* Cột phải: Tổng tiền & Thanh toán */}
             <div className="cart-summary-panel">
               <h3 style={{ fontSize: "1.1rem", fontWeight: 600, marginBottom: "16px" }}>Tóm Tắt Đơn Hàng</h3>
 
               <div className="cart-summary-row">
-                <span>Tạm tính hàng hóa:</span>
+                <span>Tạm tính:</span>
                 <span style={{ fontWeight: 600 }}>{formatPrice(subtotal)}</span>
               </div>
 
@@ -261,79 +329,83 @@ export default function CartPage({ onNavigate }) {
                     <div style={{ fontSize: "11px", color: "#065f46", marginTop: "2px" }}>
                       {appliedPromotion.promo.discountType === "PERCENT"
                         ? `Giảm ${appliedPromotion.promo.discountValue}% (${appliedPromotion.promo.maxDiscount ? `Tối đa ${formatPrice(appliedPromotion.promo.maxDiscount)}` : "Toàn đơn"})`
-                        : `Giảm tiền mặt ${formatPrice(appliedPromotion.promo.discountValue)}`}
+                        : `Giảm ${formatPrice(appliedPromotion.promo.discountValue)}`}
                     </div>
                   </div>
                   <span style={{ fontWeight: 700, fontSize: "1.05rem" }}>-{formatPrice(discountAmount)}</span>
                 </div>
               )}
 
-              {/* Nhập mã khuyến mãi Voucher */}
               <form onSubmit={handleApplyVoucher}>
                 <label style={{ fontSize: "13px", fontWeight: 600, color: "var(--color-text-secondary)" }}>
-                  Mã Giảm Giá / Khuyến Mãi
+                  Mã giảm giá
                 </label>
                 <div className="voucher-input-group">
                   <input
                     type="text"
-                    placeholder="Nhập mã voucher (VD: GYMNEW10)"
+                    placeholder="Nhập mã giảm giá"
                     value={voucherCode}
                     onChange={(e) => setVoucherCode(e.target.value)}
                   />
                   <button type="submit" className="btn-apply-voucher">
-                    Áp Dụng
+                    Áp dụng
                   </button>
                 </div>
-                {voucherError && (
-                  <div style={{ fontSize: "12px", color: "var(--color-danger)", marginTop: "-10px", marginBottom: "10px" }}>
-                    {voucherError}
-                  </div>
-                )}
                 {appliedPromotion && (
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--color-success)", marginTop: "-10px", marginBottom: "10px" }}>
-                    <span>Đã dùng mã: <strong>{appliedPromotion.promo.code}</strong></span>
+                    <span>Đã dùng: <strong>{appliedPromotion.promo.code}</strong></span>
                     <button type="button" onClick={removeVoucher} style={{ color: "var(--color-danger)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>Gỡ bỏ</button>
                   </div>
                 )}
 
-                {/* Danh sách mã ưu đãi gợi ý 1-click */}
                 <div style={{ marginTop: "8px", marginBottom: "14px" }}>
                   <div style={{ fontSize: "11px", color: "var(--color-text-secondary)", marginBottom: "4px" }}>
-                    Gợi ý mã giảm giá hôm nay:
+                    Mã ưu đãi:
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
                     <button
                       type="button"
                       style={{ fontSize: "11px", padding: "4px 8px", background: "#f8fafc", borderRadius: "4px", border: "1px dashed #cbd5e1", cursor: "pointer" }}
-                      onClick={() => { setVoucherCode("GYMNEW10"); applyVoucher("GYMNEW10"); }}
-                      title="Bấm áp dụng"
+                      onClick={() => {
+                        setVoucherCode("GYMNEW10");
+                        const res = applyVoucher("GYMNEW10");
+                        if (res?.success) showSuccess(res.message);
+                        else if (res?.message) showError(res.message, "Mã giảm giá");
+                      }}
                     >
-                      <strong>GYMNEW10</strong>: Giảm 10%
+                      <strong>GYMNEW10</strong>: -10%
                     </button>
                     <button
                       type="button"
                       style={{ fontSize: "11px", padding: "4px 8px", background: "#f8fafc", borderRadius: "4px", border: "1px dashed #cbd5e1", cursor: "pointer" }}
-                      onClick={() => { setVoucherCode("FITNESS50K"); applyVoucher("FITNESS50K"); }}
-                      title="Bấm áp dụng"
+                      onClick={() => {
+                        setVoucherCode("FITNESS50K");
+                        const res = applyVoucher("FITNESS50K");
+                        if (res?.success) showSuccess(res.message);
+                        else if (res?.message) showError(res.message, "Mã giảm giá");
+                      }}
                     >
-                      <strong>FITNESS50K</strong>: Giảm 50.000 đ tiền mặt
+                      <strong>FITNESS50K</strong>: -50.000 đ
                     </button>
                     <button
                       type="button"
                       style={{ fontSize: "11px", padding: "4px 8px", background: "#f8fafc", borderRadius: "4px", border: "1px dashed #cbd5e1", cursor: "pointer" }}
-                      onClick={() => { setVoucherCode("VIPDIAMOND"); applyVoucher("VIPDIAMOND"); }}
-                      title="Bấm áp dụng"
+                      onClick={() => {
+                        setVoucherCode("VIPDIAMOND");
+                        const res = applyVoucher("VIPDIAMOND");
+                        if (res?.success) showSuccess(res.message);
+                        else if (res?.message) showError(res.message, "Mã giảm giá");
+                      }}
                     >
-                      <strong>VIPDIAMOND</strong>: Giảm 200.000 đ tiền mặt
+                      <strong>VIPDIAMOND</strong>: -200.000 đ
                     </button>
                   </div>
                 </div>
               </form>
 
-              {/* Lựa chọn phương thức thanh toán khớp chuẩn Backend */}
               <div style={{ marginTop: "16px", marginBottom: "16px" }}>
                 <label style={{ fontSize: "13px", fontWeight: 600, color: "var(--color-text-secondary)", display: "block", marginBottom: "8px" }}>
-                  Phương Thức Thanh Toán
+                  Phương thức thanh toán
                 </label>
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", cursor: "pointer", background: paymentMethod === "BANK_TRANSFER" ? "#eff6ff" : "#ffffff", padding: "8px 12px", borderRadius: "8px", border: "1px solid " + (paymentMethod === "BANK_TRANSFER" ? "var(--color-primary)" : "var(--color-border)") }}>
@@ -365,33 +437,18 @@ export default function CartPage({ onNavigate }) {
                 <span style={{ color: "var(--color-primary)", fontSize: "1.3rem" }}>{formatPrice(finalTotal)}</span>
               </div>
 
-              {!isAuthenticated && (
-                <div style={{ background: "#fffbeb", border: "1px solid #fde68a", padding: "10px 12px", borderRadius: "8px", fontSize: "13px", color: "#b45309", marginBottom: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Vui lòng đăng nhập để thanh toán</span>
-                  <button
-                    type="button"
-                    className="btn-admin-action"
-                    style={{ padding: "4px 10px", fontSize: "12px" }}
-                    onClick={() => onNavigate("login")}
-                  >
-                    Đăng nhập
-                  </button>
-                </div>
-              )}
-
               <button
                 type="button"
                 className="btn-checkout"
-                disabled={loading}
+                disabled={loading || items.length === 0}
                 onClick={handleCheckout}
               >
-                {loading ? "Đang xử lý đơn hàng..." : "Tiến Hành Thanh Toán"}
+                {loading ? "Đang xử lý..." : "Thanh toán"}
               </button>
             </div>
           </div>
         )}
 
-        {/* MODAL MÔ PHỎNG THANH TOÁN (XÁC SUẤT 60% THÀNH CÔNG - 40% THẤT BẠI) */}
         {paymentModalData && (
           <div className="modal-overlay">
             <div className="modal-card" style={{ maxWidth: "520px" }}>
@@ -400,17 +457,22 @@ export default function CartPage({ onNavigate }) {
                 <button
                   type="button"
                   className="modal-close-btn"
-                  onClick={() => {
-                    setPaymentModalData(null);
-                    setPaymentResult(null);
-                  }}
+                  aria-label="Đóng cửa sổ thanh toán"
+                  onClick={handleClosePaymentModal}
                 >
                   <IconX size={18} />
                 </button>
               </div>
 
               <div className="modal-body" style={{ textAlign: "center", padding: "20px" }}>
-                {/* 1. Hiển thị thông tin QR VietQR từ Backend */}
+                {paymentResult?.status !== "SUCCESS" && paymentModalData.deadlineMs && (
+                  <OrderCountdown
+                    deadlineMs={paymentModalData.deadlineMs}
+                    variant="banner"
+                    onExpire={handlePaymentExpired}
+                  />
+                )}
+
                 {paymentModalData.paymentMethod === "BANK_TRANSFER" && paymentModalData.qrCodeUrl && (
                   <div style={{ marginBottom: "18px" }}>
                     <img
@@ -437,7 +499,6 @@ export default function CartPage({ onNavigate }) {
                   </div>
                 )}
 
-                {/* 2. Hiển thị thông tin MoMo nếu chọn MoMo */}
                 {paymentModalData.paymentMethod === "MOMO" && (
                   <div style={{ marginBottom: "18px", padding: "16px", background: "#fdf2f8", borderRadius: "10px", border: "1px solid #fbcfe8" }}>
                     <div style={{ fontWeight: 700, color: "#be185d", fontSize: "1.1rem", marginBottom: "6px" }}>Cổng Thanh Toán MoMo</div>
@@ -448,7 +509,6 @@ export default function CartPage({ onNavigate }) {
                   </div>
                 )}
 
-                {/* 3. Hiển thị kết quả thanh toán theo xác suất 60/40 */}
                 {paymentResult && (
                   <div
                     style={{
@@ -463,9 +523,6 @@ export default function CartPage({ onNavigate }) {
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, color: paymentResult.status === "SUCCESS" ? "#059669" : "#dc2626", marginBottom: "4px" }}>
                       {paymentResult.status === "SUCCESS" ? <IconCheck size={20} /> : <IconAlertCircle size={20} />}
                       <span>{paymentResult.status === "SUCCESS" ? "Thanh Toán Thành Công" : "Thanh Toán Thất Bại"}</span>
-                      <span className="badge" style={{ marginLeft: "auto", background: paymentResult.status === "SUCCESS" ? "#d1fae5" : "#fee2e2", color: paymentResult.status === "SUCCESS" ? "#065f46" : "#991b1b" }}>
-                        {paymentResult.rateInfo}
-                      </span>
                     </div>
                     <p style={{ fontSize: "13px", color: "var(--color-text-main)", margin: "0" }}>
                       {paymentResult.message}
@@ -473,32 +530,17 @@ export default function CartPage({ onNavigate }) {
                   </div>
                 )}
 
-                {/* Nút bấm xác nhận thanh toán */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                  {(!paymentResult || paymentResult.status === "FAILED") && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn-admin-action"
-                        style={{ width: "100%", justifyContent: "center", padding: "12px", background: "#059669" }}
-                        disabled={loading}
-                        onClick={() => handleSimulatePayment(true)}
-                      >
-                        {loading ? "Đang xử lý kích hoạt..." : "Xác Nhận Đã Quét Mã / Chuyển Khoản (Kích Hoạt Ngay)"}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="btn-outline-action"
-                        style={{ width: "100%", justifyContent: "center", padding: "10px", fontSize: "13px" }}
-                        disabled={loading}
-                        onClick={() => handleSimulatePayment(false)}
-                      >
-                        {paymentResult?.status === "FAILED"
-                          ? "Thử Lại Giả Lập (Tỷ Lệ 60% Thành Công - 40% Thất Bại)"
-                          : "Thử Thử Thách Xác Suất (60% Thành Công - 40% Thất Bại)"}
-                      </button>
-                    </>
+                  {paymentResult?.status !== "SUCCESS" && !paymentExpired && (
+                    <button
+                      type="button"
+                      className="btn-admin-action"
+                      style={{ width: "100%", justifyContent: "center", padding: "12px", background: "#059669" }}
+                      disabled={loading}
+                      onClick={handleConfirmPayment}
+                    >
+                      {loading ? "Đang xử lý..." : "Xác nhận đã thanh toán"}
+                    </button>
                   )}
 
                   {paymentResult?.status === "SUCCESS" && (
@@ -507,12 +549,11 @@ export default function CartPage({ onNavigate }) {
                       className="btn-admin-action"
                       style={{ width: "100%", justifyContent: "center", padding: "12px", background: "#059669" }}
                       onClick={() => {
-                        setPaymentModalData(null);
-                        setPaymentResult(null);
+                        handleClosePaymentModal();
                         onNavigate("orders");
                       }}
                     >
-                      Xem Hóa Đơn & Đơn Hàng Của Tôi →
+                      Xem đơn hàng của tôi →
                     </button>
                   )}
 
@@ -520,12 +561,9 @@ export default function CartPage({ onNavigate }) {
                     type="button"
                     className="btn-outline-action"
                     style={{ width: "100%", justifyContent: "center" }}
-                    onClick={() => {
-                      setPaymentModalData(null);
-                      setPaymentResult(null);
-                    }}
+                    onClick={handleClosePaymentModal}
                   >
-                    Đóng Cửa Sổ
+                    Đóng
                   </button>
                 </div>
               </div>

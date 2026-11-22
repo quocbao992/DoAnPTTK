@@ -5,8 +5,15 @@ export class CustomerApi {
     this.endpoint = "/api/customer";
   }
 
-  async getProfile() {
+  async getProfile(userId) {
+    if (userId) {
+      return await httpClient.get(`${this.endpoint}/profile/${userId}`);
+    }
     return await httpClient.get(`${this.endpoint}/profile`);
+  }
+
+  async getSubscriptions(customerOrUserId) {
+    return await httpClient.get(`/api/subscriptions/customer/${customerOrUserId}`);
   }
 
   async updateProfile(profileData) {

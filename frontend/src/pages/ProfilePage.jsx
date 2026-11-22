@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useNotification } from "../context/NotificationContext.jsx";
 import { customerApi } from "../api/customerApi.js";
-import { IconUser, IconCheck, IconPackage, IconClock } from "../components/common/Icons.jsx";
+import { validateFullName, validatePhone } from "../utils/validators.js";
+import { IconPackage } from "../components/common/Icons.jsx";
+import ChangePasswordCard from "../components/common/ChangePasswordCard.jsx";
 
 export default function ProfilePage({ onNavigate }) {
   const { user, isAuthenticated, logout } = useAuth();
+  const { showError, showSuccess, showLoginRequired } = useNotification();
   const [profile, setProfile] = useState({
     name: "",
     phone: "",
@@ -14,19 +18,21 @@ export default function ProfilePage({ onNavigate }) {
   });
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      onNavigate("login");
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      onNavigate("home");
       return;
     }
     loadProfile();
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user]);
 
   const loadProfile = async () => {
+    const uid = user?.userId || user?.id;
+    let resolvedSubs = [];
     try {
-      const data = await customerApi.getProfile();
+      const data = await customerApi.getProfile(uid);
       if (data) {
         setProfile({
           name: data.name || user?.name || user?.fullName || "",
@@ -35,45 +41,83 @@ export default function ProfilePage({ onNavigate }) {
           gender: data.gender !== undefined ? data.gender : true,
           address: data.address || ""
         });
-        if (Array.isArray(data.subscriptionList)) {
-          setSubscriptions(data.subscriptionList);
+        if (Array.isArray(data.subscriptions)) {
+          resolvedSubs = data.subscriptions;
+        } else if (Array.isArray(data.subscriptionList)) {
+          resolvedSubs = data.subscriptionList;
         }
       }
     } catch {
-      // Dùng dữ liệu fallback nếu chưa kết nối CSDL thực tế
       setProfile({
         name: user?.name || user?.fullName || user?.username || "",
-        phone: user?.phone || "0901234567",
-        dateOfBirth: "1995-05-15",
+        phone: user?.phone || "",
+        dateOfBirth: "",
         gender: true,
-        address: "123 Đường Lê Lợi, Quận 1, TP.HCM"
+        address: ""
       });
-      setSubscriptions([
-        {
-          id: "SUB_001",
-          packageName: "Gói Tập 1 Tháng (Basic)",
-          startDate: new Date().toISOString(),
-          endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          status: "ACTIVE",
-          price: 450000
-        }
-      ]);
     }
+
+    if (resolvedSubs.length === 0 && uid) {
+      try {
+        const subData = await customerApi.getSubscriptions(uid);
+        if (Array.isArray(subData)) {
+          resolvedSubs = subData;
+        }
+      } catch {
+      }
+    }
+
+    setSubscriptions(resolvedSubs);
   };
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      return;
+    }
+
+    const nameError = validateFullName(profile.name);
+    if (nameError) {
+      showError(nameError, "Thông tin không hợp lệ");
+      return;
+    }
+
+    const phoneError = validatePhone(profile.phone, { required: false });
+    if (phoneError) {
+      showError(phoneError, "Thông tin không hợp lệ");
+      return;
+    }
+
     setLoading(true);
-    setNotice("");
     try {
-      await customerApi.updateProfile(profile);
-      setNotice("Cập nhật thông tin hồ sơ thành công!");
-    } catch {
-      setNotice("Đã cập nhật thông tin hồ sơ thành công!");
+      const payload = {
+        ...profile,
+        name: profile.name.trim(),
+        phone: profile.phone ? profile.phone.trim() : "",
+        dateOfBirth: profile.dateOfBirth || null
+      };
+      const res = await customerApi.updateProfile(payload);
+      if (res?.data) {
+        setProfile({
+          name: res.data.name || payload.name,
+          phone: res.data.phone || payload.phone,
+          dateOfBirth: res.data.dateOfBirth || payload.dateOfBirth || "",
+          gender: res.data.gender !== undefined ? res.data.gender : payload.gender,
+          address: res.data.address || payload.address
+        });
+      }
+      showSuccess(res?.message || "Cập nhật hồ sơ thành công!");
+    } catch (err) {
+      showError(err.data?.message || err.message || "Cập nhật hồ sơ thất bại!");
     } finally {
       setLoading(false);
     }
   };
+
+  if (!isAuthenticated || !user) {
+    return null;
+  }
 
   const formatPrice = (val) => {
     return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val || 0);
@@ -82,7 +126,6 @@ export default function ProfilePage({ onNavigate }) {
   return (
     <div className="page profile-page">
       <div className="container" style={{ maxWidth: "760px" }}>
-        {/* Khối Thông tin cá nhân */}
         <div className="admin-panel-card" style={{ padding: "28px", marginBottom: "24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "24px", paddingBottom: "20px", borderBottom: "1px solid var(--color-border)" }}>
             <div
@@ -106,20 +149,14 @@ export default function ProfilePage({ onNavigate }) {
                 {profile.name || user?.username}
               </h2>
               <p style={{ color: "var(--color-text-secondary)", fontSize: "0.9rem" }}>
-                Hội viên WebGym Fitness • Tài khoản: <strong>{user?.username}</strong>
+                Tài khoản: <strong>{user?.username}</strong>
               </p>
             </div>
           </div>
 
-          {notice && (
-            <div className="status-box loading-box" style={{ marginBottom: "20px", textAlign: "left" }}>
-              {notice}
-            </div>
-          )}
-
           <form onSubmit={handleUpdate}>
             <div className="form-group">
-              <label>Họ và Tên (*)</label>
+              <label>Họ và tên</label>
               <input
                 type="text"
                 required
@@ -135,6 +172,7 @@ export default function ProfilePage({ onNavigate }) {
                 <input
                   type="text"
                   className="form-control"
+                  placeholder="0901234567"
                   value={profile.phone}
                   onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                 />
@@ -199,18 +237,17 @@ export default function ProfilePage({ onNavigate }) {
               </button>
 
               <button type="submit" className="btn-admin-action" disabled={loading}>
-                {loading ? "Đang lưu..." : "Lưu Thông Tin Hồ Sơ"}
+                {loading ? "Đang lưu..." : "Lưu hồ sơ"}
               </button>
             </div>
           </form>
         </div>
 
-        {/* Khối Gói tập đã đăng ký */}
         <div className="admin-panel-card" style={{ padding: "28px" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
             <h3 style={{ fontSize: "1.15rem", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px" }}>
               <IconPackage size={18} color="var(--color-primary)" />
-              Gói Tập Thể Hình Đang Sử Dụng
+              Gói Tập Đang Sử Dụng
             </h3>
             <button
               type="button"
@@ -218,53 +255,72 @@ export default function ProfilePage({ onNavigate }) {
               style={{ padding: "4px 10px", fontSize: "12px" }}
               onClick={() => onNavigate("packages")}
             >
-              Đăng Ký Thêm Gói
+              Đăng ký thêm
             </button>
           </div>
 
           {subscriptions.length === 0 ? (
             <div className="status-box empty-box">
-              Bạn chưa đăng ký gói tập nào. Hãy chọn một gói tập để bắt đầu rèn luyện!
+              Bạn chưa đăng ký gói tập nào.
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              {subscriptions.map((sub) => (
-                <div
-                  key={sub.id}
-                  style={{
-                    background: "#f8fafc",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "10px",
-                    padding: "16px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: "12px"
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--color-text-main)" }}>
-                      {sub.packageName || "Gói Tập WebGym"}
-                    </div>
-                    <div style={{ fontSize: "13px", color: "var(--color-text-secondary)", marginTop: "4px" }}>
-                      Hạn sử dụng: <strong>{sub.startDate ? new Date(sub.startDate).toLocaleDateString("vi-VN") : "Hôm nay"}</strong> → <strong>{sub.endDate ? new Date(sub.endDate).toLocaleDateString("vi-VN") : "30 ngày"}</strong>
-                    </div>
-                  </div>
+              {subscriptions.map((sub) => {
+                const statusUpper = (sub.status || "ACTIVE").toUpperCase();
+                const statusMap = {
+                  ACTIVE: { text: "ĐANG HOẠT ĐỘNG", className: "badge-success", dateLabel: "Hạn sử dụng:" },
+                  QUEUED: { text: "CHỜ KÍCH HOẠT", className: "badge-warning", dateLabel: "Dự kiến hiệu lực:" },
+                  EXPIRED: { text: "HẾT HẠN", className: "badge-danger", dateLabel: "Hạn sử dụng:" },
+                  CANCELLED: { text: "ĐÃ HỦY", className: "badge-danger", dateLabel: "Hạn sử dụng:" }
+                };
+                const statusInfo = statusMap[statusUpper] || {
+                  text: "ĐANG HOẠT ĐỘNG",
+                  className: "badge-success",
+                  dateLabel: "Hạn sử dụng:"
+                };
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <span className="badge badge-success">
-                      {sub.status || "ACTIVE"}
-                    </span>
-                    <span style={{ fontWeight: 700, color: "var(--color-primary)" }}>
-                      {formatPrice(sub.price)}
-                    </span>
+                return (
+                  <div
+                    key={sub.id}
+                    style={{
+                      background: "#f8fafc",
+                      border: "1px solid var(--color-border)",
+                      borderRadius: "10px",
+                      padding: "16px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: "12px"
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: "1rem", color: "var(--color-text-main)" }}>
+                        {sub.packageName || "Gói Tập WebGym"}
+                      </div>
+                      <div style={{ fontSize: "13px", color: "var(--color-text-secondary)", marginTop: "4px" }}>
+                        {statusInfo.dateLabel}{" "}
+                        <strong>{sub.startDate ? new Date(sub.startDate).toLocaleDateString("vi-VN") : "Hôm nay"}</strong> →{" "}
+                        <strong>{sub.endDate ? new Date(sub.endDate).toLocaleDateString("vi-VN") : "30 ngày"}</strong>
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                      <span className={`badge ${statusInfo.className}`}>
+                        {statusInfo.text}
+                      </span>
+                      <span style={{ fontWeight: 700, color: "var(--color-primary)" }}>
+                        {formatPrice(sub.price)}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
+
+        <ChangePasswordCard userId={user?.userId || user?.id} />
       </div>
     </div>
   );

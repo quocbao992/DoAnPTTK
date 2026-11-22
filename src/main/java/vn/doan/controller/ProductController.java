@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -32,8 +33,9 @@ public class ProductController {
     public ResponseEntity<List<ProductResponse>> getAllProduct() {
         return ResponseEntity.ok(productService.getAllProducts());
     }
+
     // cho khach hang
-    @GetMapping 
+    @GetMapping
     public ResponseEntity<List<ProductResponse>> getAllActiveProduct() {
         return ResponseEntity.ok(productService.getAllActiveProducts());
     }
@@ -45,6 +47,11 @@ public class ProductController {
 
     @GetMapping("/search/{name}")
     public ResponseEntity<List<ProductResponse>> getProductByName(@PathVariable String name) {
+        return ResponseEntity.ok(productService.searchProductsByName(name));
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<ProductResponse>> searchProductByQuery(@RequestParam String name) {
         return ResponseEntity.ok(productService.searchProductsByName(name));
     }
 

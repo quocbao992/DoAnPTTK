@@ -13,7 +13,14 @@ services:
       - mssql_data:/var/opt/mssql
       - ./init.sql:/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -Q 'SELECT 1'"]
+      test:
+        - CMD-SHELL
+        - |
+          if [ -x /opt/mssql-tools18/bin/sqlcmd ]; then
+            /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -C -Q 'SELECT 1'
+          else
+            /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'WebGym@2026' -Q 'SELECT 1'
+          fi
       interval: 10s
       timeout: 5s
       retries: 10
@@ -27,11 +34,18 @@ services:
         condition: service_healthy
     volumes:
       - ./init.sql:/init.sql:ro
-    entrypoint: >
-      bash -c "
-      echo 'Đang chờ SQL Server sẵn sàng để chạy script khởi tạo...' &&
-      /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -C -i /init.sql || /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -i /init.sql &&
-      echo 'Khởi tạo các bảng và dữ liệu mẫu thành công!'"
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        echo 'Đang chờ SQL Server sẵn sàng để chạy script khởi tạo...'
+        if [ -x /opt/mssql-tools18/bin/sqlcmd ]; then
+          /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -C -b -i /init.sql
+        else
+          /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P 'WebGym@2026' -b -i /init.sql
+        fi
+        echo 'Khởi tạo các bảng và dữ liệu mẫu thành công!'
     restart: "no"
 
   redis:
@@ -39,7 +53,60 @@ services:
     container_name: webgym_redis
     ports:
       - "6379:6379"
-    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: webgym-backend
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      sqlserver-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8080
+      - SPRING_DATASOURCE_URL=jdbc:sqlserver://sqlserver:1433;databaseName=DoAn;trustServerCertificate=true;encrypt=true
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=WebGym@2026
+      - SPRING_SQL_INIT_MODE=never
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: webgym-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3636:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   mssql_data:

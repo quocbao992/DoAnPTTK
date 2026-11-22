@@ -1,6 +1,9 @@
-import React, { useState } from "react";
-import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import React, { useState, useCallback } from "react";
+import { AuthProvider } from "./context/AuthContext.jsx";
+import { authApi } from "./api/authApi.js";
+import { NotificationProvider, useNotification } from "./context/NotificationContext.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
+import { ProductProvider } from "./context/ProductContext.jsx";
 import Navbar from "./components/common/Navbar.jsx";
 import Footer from "./components/common/Footer.jsx";
 import CustomerBottomDock from "./components/common/CustomerBottomDock.jsx";
@@ -14,31 +17,31 @@ import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 
-const MainContent = () => {
-  const [currentPage, setCurrentPage] = useState("home");
-  const { isAdmin, isAuthenticated } = useAuth();
+const MainContent = ({ currentPage, navigateDirect }) => {
+  const { showError, showLoginRequired } = useNotification();
 
-  const handleNavigate = (page) => {
-    // Nếu chuyển sang admin mà chưa phải admin, điều hướng đăng nhập
-    if (page === "admin" && !isAdmin) {
-      alert("Bạn cần đăng nhập tài khoản Quản trị viên (Admin) để truy cập!");
-      setCurrentPage("login");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
+  const handleNavigate = useCallback(
+    (page) => {
+      const current = authApi.getCurrentUser();
+      const authed = Boolean(current?.userId);
+      const canAdmin = Boolean(current?.role?.toUpperCase().includes("ADMIN"));
 
-    // Nếu vào các trang yêu cầu đăng nhập
-    if ((page === "profile" || page === "orders") && !isAuthenticated) {
-      setCurrentPage("login");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
+      if (page === "admin" && !canAdmin) {
+        showError("Bạn cần tài khoản Quản trị viên (Admin) để truy cập.", "Không có quyền truy cập");
+        navigateDirect("login");
+        return;
+      }
 
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+      if ((page === "cart" || page === "profile" || page === "orders") && !authed) {
+        showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+        return;
+      }
 
-  // Nếu ở chế độ Quản trị Admin: Render màn hình Admin chuyên dụng với Left Sidebar như DoAnCNPM
+      navigateDirect(page);
+    },
+    [navigateDirect, showError, showLoginRequired]
+  );
+
   if (currentPage === "admin") {
     return <AdminPage onNavigate={handleNavigate} />;
   }
@@ -70,7 +73,7 @@ const MainContent = () => {
       <Navbar currentTab={currentPage} onNavigate={handleNavigate} />
 
       {/* 2. Nội dung các trang */}
-      <main className="content" style={{ paddingBottom: "70px" }}>
+      <main className="content" style={currentPage === "login" || currentPage === "register" ? undefined : { paddingBottom: "70px" }}>
         {renderPage()}
       </main>
 
@@ -83,12 +86,29 @@ const MainContent = () => {
   );
 };
 
+const AppShell = () => {
+  const [currentPage, setCurrentPage] = useState("home");
+
+  const navigateDirect = useCallback((page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  return (
+    <NotificationProvider onNavigate={navigateDirect}>
+      <ProductProvider>
+        <CartProvider>
+          <MainContent currentPage={currentPage} navigateDirect={navigateDirect} />
+        </CartProvider>
+      </ProductProvider>
+    </NotificationProvider>
+  );
+};
+
 export default function App() {
   return (
     <AuthProvider>
-      <CartProvider>
-        <MainContent />
-      </CartProvider>
+      <AppShell />
     </AuthProvider>
   );
 }

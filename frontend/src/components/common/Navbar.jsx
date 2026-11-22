@@ -1,11 +1,21 @@
 import React from "react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useCart } from "../../context/CartContext.jsx";
-import { IconShield, IconCart, IconUser } from "./Icons.jsx";
+import { useNotification } from "../../context/NotificationContext.jsx";
+import { IconShield, IconCart } from "./Icons.jsx";
 
 export const Navbar = ({ currentTab, onNavigate }) => {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { totalItemsCount } = useCart();
+  const { showLoginRequired } = useNotification();
+
+  const handleOpenCart = () => {
+    if (!isAuthenticated || !user) {
+      showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
+      return;
+    }
+    onNavigate("cart");
+  };
 
   return (
     <nav className="navbar">
@@ -58,10 +68,10 @@ export const Navbar = ({ currentTab, onNavigate }) => {
               type="button"
               className={`btn-admin-pill ${currentTab === "admin" ? "active" : ""}`}
               onClick={() => onNavigate("admin")}
-              title="Vào Trang Quản Trị Hệ Thống"
+              title="Quản trị"
             >
               <IconShield size={16} />
-              <span>Quản trị Admin</span>
+              <span>Quản trị</span>
             </button>
           )}
 
@@ -69,11 +79,11 @@ export const Navbar = ({ currentTab, onNavigate }) => {
           <button
             type="button"
             className="cart-icon-btn"
-            onClick={() => onNavigate("cart")}
-            title="Xem giỏ hàng"
+            onClick={handleOpenCart}
+            title="Giỏ hàng"
           >
             <IconCart size={18} />
-            {totalItemsCount > 0 && <span className="cart-badge">{totalItemsCount}</span>}
+            {isAuthenticated && totalItemsCount > 0 && <span className="cart-badge">{totalItemsCount}</span>}
           </button>
 
           {/* User / Login */}

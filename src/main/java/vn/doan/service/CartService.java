@@ -9,15 +9,15 @@ import org.springframework.stereotype.Service;
 import jakarta.servlet.http.HttpSession;
 import vn.doan.domain.Cart;
 import vn.doan.domain.CartItem;
+import vn.doan.domain.Package;
 import vn.doan.domain.Product;
 import vn.doan.dto.request.CartItemRequest;
-import vn.doan.domain.Package;
 
 @Service
 public class CartService {
-    @Autowired 
+    @Autowired
     private ProductService productService;
-    @Autowired 
+    @Autowired
     private PackageService packageService;
 
     private final HttpSession session;
@@ -32,19 +32,17 @@ public class CartService {
      */
     public Cart getCart() {
         Cart cart = (Cart) session.getAttribute(CART_SESSION_KEY);
-        
         // Nếu trong Session chưa có giỏ hàng thì tạo mới và lưu vào Session
         if (cart == null) {
             cart = new Cart();
             session.setAttribute(CART_SESSION_KEY, cart);
         }
-        
         return cart;
     }
 
     public void addItem(CartItemRequest request) {
         if (request == null || request.getId() == null || request.getId().isBlank()) {
-            throw new IllegalArgumentException("Ma san pham/goi tap khong duoc de trong!");
+            throw new IllegalArgumentException("Mã sản phẩm/gói tập không được để trống!");
         }
         List<CartItem> items = getCart().getItems();
 
@@ -55,7 +53,10 @@ public class CartService {
             Package pkg = packageService.getActivePackageById(request.getId());
             items.add(new CartItem(pkg));
         } else {
-            int qty = Math.max(request.getQuantity(), 1);               // chặn số lượng âm
+            if (request.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Số lượng sản phẩm phải lớn hơn 0!");
+            }
+            int qty = request.getQuantity();
             for (CartItem item : items) {
                 if (!item.isPackage() && item.getId().equals(request.getId())) {
                     int newQty = item.getQuantity() + qty;
@@ -71,11 +72,22 @@ public class CartService {
 
     // 3. Cập nhật số lượng của một sản phẩm
     public void updateQuantity(String id, int quantity) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Mã sản phẩm không được để trống!");
+        }
         Cart cart = getCart();
         List<CartItem> items = cart.getItems();
 
         for (CartItem item : items) {
-            if (item.getId().equals(id) && !item.isPackage()) {
+            if (item.getId().equals(id)) {
+                if (item.isPackage()) {
+                    if (quantity <= 0) {
+                        removeItem(id, true);
+                    } else if (quantity > 1) {
+                        throw new IllegalArgumentException("Gói tập chỉ có thể mua với số lượng 1!");
+                    }
+                    return;
+                }
                 if (quantity <= 0) {
                     removeItem(id, false);
                 } else {
@@ -85,7 +97,7 @@ public class CartService {
                 return;
             }
         }
-        throw new NoSuchElementException("San pham khong co trong gio hang: " + id);
+        throw new NoSuchElementException("Sản phẩm không có trong giỏ hàng: " + id);
     }
 
     // 4. Xóa một món ra khỏi giỏ
@@ -95,7 +107,7 @@ public class CartService {
     }
 
     // 5. Xóa sạch giỏ hàng (Sau khi thanh toán thành công)
-   public void clear() {
+    public void clear() {
         Cart cart = getCart();
         cart.getItems().clear();
     }
@@ -119,5 +131,4 @@ public class CartService {
         }
         return count;
     }
-
 }

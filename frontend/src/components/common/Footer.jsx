@@ -6,10 +6,9 @@ export const Footer = () => {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-col">
-            <h4>HỆ THỐNG PHÒNG TẬP WEBGYM FITNESS</h4>
+            <h4>WEBGYM FITNESS</h4>
             <p>
-              Hệ thống phòng gym chuẩn quốc tế với đầy đủ trang thiết bị hiện đại, đội ngũ HLV cá nhân chuyên nghiệp
-              và các dịch vụ tiện ích hàng đầu. Mang đến trải nghiệm tập luyện năng động, an toàn và hiệu quả cao nhất.
+              Phòng tập hiện đại, thiết bị chuẩn quốc tế, HLV chuyên nghiệp.
             </p>
           </div>
 
@@ -22,14 +21,14 @@ export const Footer = () => {
 
           <div className="footer-col">
             <h4>LIÊN HỆ</h4>
-            <p>Địa chỉ: Số 10 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh</p>
+            <p>Số 10 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh</p>
             <p>Hotline: 1900 6868</p>
             <p>Email: support@webgym.vn</p>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <p>© 2026 WebGym Fitness Center. Bản quyền thuộc về Dự Án Công Nghệ Phần Mềm.</p>
+          <p>© 2026 WebGym Fitness.</p>
         </div>
       </div>
     </footer>

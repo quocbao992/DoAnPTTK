@@ -22,6 +22,27 @@ public class PaymentController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/retry/{orderId}")
+    public ResponseEntity<PaymentUrlResponse> retryPayment(
+            @PathVariable String orderId,
+            @RequestBody(required = false) Map<String, String> payload) {
+        String paymentMethod = payload != null ? payload.get("paymentMethod") : null;
+        PaymentUrlResponse response = paymentService.retryPayment(orderId, paymentMethod);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/confirm/{orderId}")
+    public ResponseEntity<?> confirmPayment(
+            @PathVariable String orderId,
+            @RequestBody(required = false) Map<String, String> payload) {
+        paymentService.confirmPayment(orderId);
+        return ResponseEntity.ok(Map.of(
+                "status", "SUCCESS",
+                "message", "Thanh toán thành công! Đơn hàng và gói tập của bạn đã được kích hoạt.",
+                "orderId", orderId
+        ));
+    }
+
     @PostMapping("/mock-success")
     public ResponseEntity<?> mockSuccess(@RequestBody Map<String, String> payload) {
         String orderId = payload.get("orderId");
@@ -29,19 +50,12 @@ public class PaymentController {
             return ResponseEntity.badRequest().body(Map.of("message", "Thiếu orderId"));
         }
 
-        boolean success = paymentService.confirmMockSuccess(orderId);
-        if (success) {
-            return ResponseEntity.ok(Map.of(
-                "status", "SUCCESS",
-                "message", "Thanh toán thành công (Mock)",
-                "orderId", orderId
-            ));
-        } else {
-            return ResponseEntity.badRequest().body(Map.of(
-                "status", "FAILED",
-                "message", "Không tìm thấy đơn hàng hoặc đơn đã xử lý trước đó"
-            ));
-        }
+        paymentService.confirmPayment(orderId);
+        return ResponseEntity.ok(Map.of(
+            "status", "SUCCESS",
+            "message", "Thanh toán thành công! Đơn hàng và gói tập của bạn đã được kích hoạt.",
+            "orderId", orderId
+        ));
     }
 
     @GetMapping("/status/{orderId}")

@@ -6,7 +6,14 @@ export class Order {
     this.customerId = data.customerId || "";
     this.totalAmount = Number(data.totalAmount) || 0;
     this.status = data.status || "PENDING";
+    this.paymentStatus = data.paymentStatus || "PENDING";
+    this.paid = Boolean(data.paid);
+    this.totalPaid = Number(data.totalPaid) || 0;
+    this.invoiceNumber = data.invoiceNumber || null;
     this.createdAt = data.createdAt || new Date().toISOString();
+    this.expiredAt = data.expiredAt || null;
+    this.expiredAtMs = data.expiredAtMs !== undefined && data.expiredAtMs !== null ? Number(data.expiredAtMs) : null;
+    this.remainingSeconds = data.remainingSeconds !== undefined && data.remainingSeconds !== null ? Number(data.remainingSeconds) : 0;
     this.items = Array.isArray(data.items)
       ? data.items.map((i) => new OrderItem(i))
       : [];

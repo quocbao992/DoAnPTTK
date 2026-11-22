@@ -98,9 +98,9 @@ public class ProductRepository {
 
     public int update(Product p) {
         String sql = "update product set name = ?, price = ?, stockQuantity = ?, "
-                + "description = ?, imageUrl = ? where id = ?";
+                + "description = ?, imageUrl = ?, status = ? where id = ?";
         return jdbc.update(sql, p.getName(), p.getPrice(), p.getStockQuantity(),
-                p.getDescription(), p.getImageUrl(), p.getId());
+                p.getDescription(), p.getImageUrl(), p.isStatus(), p.getId());
     }
 
     public int deactivate(String id) {

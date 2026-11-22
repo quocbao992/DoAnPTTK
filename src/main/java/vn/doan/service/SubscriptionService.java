@@ -81,7 +81,21 @@ public class SubscriptionService {
         if (order == null) {
             return;
         }
-        List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+        activateSubscriptionForOrder(order);
+    }
+
+    @Transactional
+    public void activateSubscriptionForOrder(Order order) {
+        if (order == null) {
+            return;
+        }
+        List<OrderItem> items = order.getItems();
+        if ((items == null || items.isEmpty()) && orderItemRepository != null) {
+            items = orderItemRepository.findByOrderId(order.getId());
+        }
+        if (items == null) {
+            return;
+        }
         for (OrderItem item : items) {
             if (item.getPackageId() != null && !item.getPackageId().isBlank()) {
                 subscriptionRepository.saveSubscriptionForPackage(order.getCustomerId(), item.getPackageId());
