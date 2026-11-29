@@ -17,6 +17,10 @@ export const CustomerBottomDock = ({ currentTab, onNavigate }) => {
   const { totalItemsCount } = useCart();
   const { showLoginRequired } = useNotification();
 
+  if (!isAuthenticated || !user) {
+    return null;
+  }
+
   const handleProtectedNav = (target) => {
     if (!isAuthenticated || !user) {
       showLoginRequired("Bạn cần đăng nhập để tiếp tục.");

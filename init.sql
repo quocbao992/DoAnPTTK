@@ -193,6 +193,46 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID(N'dbo.cart', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.cart (
+        id NVARCHAR(50) NOT NULL,
+        customerId NVARCHAR(50) NOT NULL,
+        createdAt DATETIME2 NOT NULL CONSTRAINT df_cart_createdAt DEFAULT SYSUTCDATETIME(),
+        updatedAt DATETIME2 NOT NULL CONSTRAINT df_cart_updatedAt DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT pk_cart PRIMARY KEY (id),
+        CONSTRAINT uq_cart_customerId UNIQUE (customerId),
+        CONSTRAINT fk_cart_customer FOREIGN KEY (customerId) REFERENCES dbo.customer(id) ON DELETE CASCADE
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.cart_items', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.cart_items (
+        id NVARCHAR(50) NOT NULL,
+        cartId NVARCHAR(50) NOT NULL,
+        packageId NVARCHAR(50) NULL,
+        productId NVARCHAR(50) NULL,
+        quantity BIGINT NOT NULL CONSTRAINT df_cart_items_quantity DEFAULT 1,
+
+        CONSTRAINT pk_cart_items PRIMARY KEY (id),
+        CONSTRAINT fk_cart_items_cart FOREIGN KEY (cartId) REFERENCES dbo.cart(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cart_items_package FOREIGN KEY (packageId) REFERENCES dbo.package(id),
+        CONSTRAINT fk_cart_items_product FOREIGN KEY (productId) REFERENCES dbo.product(id),
+        CONSTRAINT ck_cart_items_quantity CHECK (quantity > 0),
+        CONSTRAINT ck_cart_items_reference CHECK (
+            (packageId IS NOT NULL AND productId IS NULL)
+            OR (packageId IS NULL AND productId IS NOT NULL)
+        ),
+        CONSTRAINT ck_cart_items_package_quantity CHECK (
+            packageId IS NULL OR quantity = 1
+        )
+    );
+END
+GO
+
 
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_orders_customerId_createdAt' AND object_id = OBJECT_ID(N'dbo.orders'))
@@ -212,6 +252,10 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_subscription_startDat
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_invoices_orderId' AND object_id = OBJECT_ID(N'dbo.invoices'))
     CREATE INDEX ix_invoices_orderId ON dbo.invoices(orderId);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_cart_items_cartId' AND object_id = OBJECT_ID(N'dbo.cart_items'))
+    CREATE INDEX ix_cart_items_cartId ON dbo.cart_items(cartId);
 GO
 
 -- Mật khẩu mặc định của tài khoản mẫu là: password
@@ -245,10 +289,10 @@ IF NOT EXISTS (SELECT 1 FROM dbo.product WHERE id = 'PROD_001')
 BEGIN
     INSERT INTO dbo.product (id, name, price, stockQuantity, description, imageUrl, status)
     VALUES 
-    ('PROD_001', N'Whey Protein Isolate 5lbs (Vị Chocolate)', 1650000, 50, N'Dòng whey tinh khiết bổ sung đạm phục hồi cơ bắp cực nhanh sau buổi tập.', 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=500', 1),
-    ('PROD_002', N'Bình Lắc Tập Gym Shaker 700ml', 120000, 100, N'Bình lắc cao cấp không chứa BPA, có kèm banh lắc lò xo tiện dụng.', 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?auto=format&fit=crop&w=500', 1),
-    ('PROD_003', N'Găng Tay Tập Gym Có Đệm Lưng', 180000, 80, N'Găng tay bảo vệ lòng bàn tay, hỗ trợ cổ tay khi đẩy tạ nặng.', 'https://images.unsplash.com/photo-1584466977772-e4e1a065efd1?auto=format&fit=crop&w=500', 1),
-    ('PROD_004', N'Dây Kháng Lực Band Tập Mông Đùi', 150000, 60, N'Dây tập đàn hồi cao cấp, đa dạng mức độ co giãn cho bài tập đa dạng.', 'https://images.unsplash.com/photo-1598971861713-54ad16a7e72e?auto=format&fit=crop&w=500', 1);
+    ('PROD_001', N'Whey Protein Isolate 5lbs (Vị Chocolate)', 1650000, 50, N'Dòng whey tinh khiết bổ sung đạm phục hồi cơ bắp cực nhanh sau buổi tập.', '/images/product-whey.jpg', 1),
+    ('PROD_002', N'Bình Lắc Tập Gym Shaker 700ml', 120000, 100, N'Bình lắc cao cấp không chứa BPA, có kèm banh lắc lò xo tiện dụng.', '/images/product-shaker.jpg', 1),
+    ('PROD_003', N'Găng Tay Tập Gym Có Đệm Lưng', 180000, 80, N'Găng tay bảo vệ lòng bàn tay, hỗ trợ cổ tay khi đẩy tạ nặng.', '/images/product-gloves.jpg', 1),
+    ('PROD_004', N'Dây Kháng Lực Band Tập Mông Đùi', 150000, 60, N'Dây tập đàn hồi cao cấp, đa dạng mức độ co giãn cho bài tập đa dạng.', '/images/product-band.jpg', 1);
     PRINT N'Đã thêm dữ liệu mẫu bảng product.';
 END
 GO

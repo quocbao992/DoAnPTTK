@@ -1,60 +1,75 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { promotionApi } from "../api/promotionApi.js";
+import { cartApi } from "../api/cartApi.js";
 import { useAuth } from "./AuthContext.jsx";
 
 const CartContext = createContext(null);
-const CART_STORAGE_KEY = "webgym_cart_items";
 
-const readStoredCart = (key) => {
-  if (!key) return [];
-  try {
-    const saved = localStorage.getItem(key);
-    const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+const mapServerCartItems = (serverItems) => {
+  if (!Array.isArray(serverItems)) return [];
+  return serverItems.map((item) => {
+    const isPackage = Boolean(item.isPackage ?? item.package ?? item.pkg);
+    const product = item.product || null;
+    const pkg = item.pkg || null;
+    return {
+      id: item.id,
+      name: item.name || product?.name || pkg?.name || "",
+      price: Number(item.price ?? product?.price ?? pkg?.price) || 0,
+      imageUrl: product?.imageUrl || "",
+      description: product?.description || pkg?.description || "",
+      durationInDays: pkg?.durationInDays || null,
+      stockQuantity: !isPackage && product?.stockQuantity !== undefined && product?.stockQuantity !== null
+        ? Number(product.stockQuantity)
+        : null,
+      isPackage,
+      quantity: isPackage ? 1 : Math.max(1, Number(item.quantity) || 1)
+    };
+  });
 };
 
 export const CartProvider = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
-  const storageKey = isAuthenticated && user?.userId ? `${CART_STORAGE_KEY}_${user.userId}` : null;
+  const userId = isAuthenticated && user?.userId ? user.userId : null;
 
-  const [items, setItems] = useState(() => readStoredCart(storageKey));
-  const [cartOwnerKey, setCartOwnerKey] = useState(storageKey);
-
+  const [items, setItems] = useState([]);
   const [appliedPromotion, setAppliedPromotion] = useState(null);
   const [voucherError, setVoucherError] = useState("");
   const [stockError, setStockError] = useState("");
 
-  useEffect(() => {
-    if (!storageKey) {
-      try {
-        localStorage.removeItem(CART_STORAGE_KEY);
-      } catch {}
+  const refreshCart = useCallback(async () => {
+    if (!userId) {
       setItems([]);
-      setAppliedPromotion(null);
-      setVoucherError("");
-      setStockError("");
-      setCartOwnerKey(null);
-      return;
+      return [];
     }
+    try {
+      const serverCart = await cartApi.getCart(userId);
+      const mapped = mapServerCartItems(serverCart?.items);
+      setItems(mapped);
+      return mapped;
+    } catch {
+      return [];
+    }
+  }, [userId]);
 
-    setItems(readStoredCart(storageKey));
+  useEffect(() => {
+    try {
+      localStorage.removeItem("webgym_cart_items");
+      if (userId) {
+        localStorage.removeItem(`webgym_cart_items_${userId}`);
+      }
+    } catch {}
+
     setAppliedPromotion(null);
     setVoucherError("");
     setStockError("");
-    setCartOwnerKey(storageKey);
-  }, [storageKey]);
 
-  useEffect(() => {
-    if (!storageKey || cartOwnerKey !== storageKey) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(items));
-    } catch (err) {
-      console.error("Lỗi lưu giỏ hàng:", err);
+    if (!userId) {
+      setItems([]);
+      return;
     }
-  }, [items, storageKey, cartOwnerKey]);
+
+    refreshCart();
+  }, [userId, refreshCart]);
 
   const syncProductStocks = useCallback((latestProducts) => {
     if (!Array.isArray(latestProducts) || latestProducts.length === 0) return;
@@ -80,16 +95,17 @@ export const CartProvider = ({ children }) => {
     });
   }, []);
 
-  const addToCart = (productOrPackage, isPackage = false, quantity = 1) => {
+  const addToCart = async (productOrPackage, isPackage = false, quantity = 1) => {
     setStockError("");
 
-    if (!isAuthenticated || !user) {
+    if (!isAuthenticated || !userId) {
       return { success: false, requiresAuth: true, error: "Bạn cần đăng nhập để tiếp tục." };
     }
 
     const existing = items.find(
       (item) => item.id === productOrPackage.id && item.isPackage === isPackage
     );
+    const addQty = isPackage ? 1 : Math.max(1, Number(quantity) || 1);
 
     if (!isPackage) {
       const rawStock =
@@ -100,7 +116,6 @@ export const CartProvider = ({ children }) => {
           : null;
 
       const currentQty = existing ? Number(existing.quantity) || 0 : 0;
-      const addQty = Math.max(1, Number(quantity) || 1);
       const nextQty = currentQty + addQty;
 
       if (rawStock !== null && !Number.isNaN(rawStock)) {
@@ -117,60 +132,34 @@ export const CartProvider = ({ children }) => {
       }
     }
 
-    setItems((prevItems) => {
-      const existingIndex = prevItems.findIndex(
-        (item) => item.id === productOrPackage.id && item.isPackage === isPackage
-      );
-
-      if (existingIndex > -1) {
-        if (isPackage) {
-          return prevItems;
-        }
-        const updated = [...prevItems];
-        const prevItem = updated[existingIndex];
-        const stockLimit =
-          productOrPackage.stockQuantity !== undefined && productOrPackage.stockQuantity !== null
-            ? Number(productOrPackage.stockQuantity)
-            : prevItem.stockQuantity;
-        updated[existingIndex] = {
-          ...prevItem,
-          stockQuantity: stockLimit,
-          quantity: prevItem.quantity + Math.max(1, Number(quantity) || 1)
-        };
-        return updated;
-      }
-
-      const newItem = {
+    try {
+      const serverCart = await cartApi.addItem(userId, {
         id: productOrPackage.id,
-        name: productOrPackage.name,
-        price: Number(productOrPackage.price) || 0,
-        imageUrl: productOrPackage.imageUrl || "",
-        description: productOrPackage.description || "",
-        durationInDays: productOrPackage.durationInDays || null,
-        stockQuantity:
-          !isPackage && productOrPackage.stockQuantity !== undefined && productOrPackage.stockQuantity !== null
-            ? Number(productOrPackage.stockQuantity)
-            : null,
-        isPackage,
-        quantity: isPackage ? 1 : Math.max(1, Number(quantity) || 1)
+        quantity: addQty,
+        isPackage
+      });
+      setItems(mapServerCartItems(serverCart?.items));
+      return { success: true };
+    } catch (err) {
+      const msg = err.data?.message || err.data?.error || err.message || "Không thể thêm vào giỏ hàng.";
+      setStockError(msg);
+      return {
+        success: false,
+        error: msg,
+        availableStock: err.data?.availableStock
       };
-
-      return [...prevItems, newItem];
-    });
-
-    return { success: true };
+    }
   };
 
-  const updateQuantity = (itemId, isPackage, newQty, maxStockOverride = null) => {
+  const updateQuantity = async (itemId, isPackage, newQty, maxStockOverride = null) => {
     setStockError("");
 
-    if (!isAuthenticated || !user) {
+    if (!isAuthenticated || !userId) {
       return { success: false, requiresAuth: true, error: "Bạn cần đăng nhập để tiếp tục." };
     }
 
     if (newQty <= 0) {
-      removeFromCart(itemId, isPackage);
-      return { success: true };
+      return await removeFromCart(itemId, isPackage);
     }
 
     if (!isPackage) {
@@ -189,37 +178,57 @@ export const CartProvider = ({ children }) => {
       }
     }
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id === itemId && item.isPackage === isPackage) {
-          return { ...item, quantity: isPackage ? 1 : newQty };
-        }
-        return item;
-      })
-    );
-
-    return { success: true };
+    try {
+      const serverCart = await cartApi.updateQuantity(userId, {
+        id: itemId,
+        quantity: newQty,
+        isPackage
+      });
+      setItems(mapServerCartItems(serverCart?.items));
+      return { success: true };
+    } catch (err) {
+      const msg = err.data?.message || err.data?.error || err.message || "Không thể cập nhật số lượng.";
+      setStockError(msg);
+      return {
+        success: false,
+        error: msg,
+        availableStock: err.data?.availableStock
+      };
+    }
   };
 
-  const removeFromCart = (itemId, isPackage) => {
+  const removeFromCart = async (itemId, isPackage) => {
     setStockError("");
-    setItems((prev) => prev.filter((item) => !(item.id === itemId && item.isPackage === isPackage)));
+    if (!isAuthenticated || !userId) {
+      return { success: false, requiresAuth: true, error: "Bạn cần đăng nhập để tiếp tục." };
+    }
+    try {
+      const serverCart = await cartApi.removeItem(userId, itemId, isPackage);
+      setItems(mapServerCartItems(serverCart?.items));
+      return { success: true };
+    } catch (err) {
+      const msg = err.data?.message || err.message || "Không thể xóa sản phẩm khỏi giỏ hàng.";
+      return { success: false, error: msg };
+    }
   };
 
-  const clearCart = () => {
-    setItems([]);
+  const clearCart = async () => {
+    setStockError("");
     setAppliedPromotion(null);
     setVoucherError("");
-    setStockError("");
+    if (isAuthenticated && userId) {
+      try {
+        await cartApi.clearCart(userId);
+      } catch {}
+    }
+    setItems([]);
   };
 
   const safeItems = isAuthenticated ? items : [];
 
-  // Tính tiền
   const subtotal = safeItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const totalItemsCount = safeItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Tính giảm giá theo voucher đã áp dụng
   let discountAmount = 0;
   if (appliedPromotion && appliedPromotion.valid) {
     const res = promotionApi.validateCode(appliedPromotion.promo.code, subtotal);
@@ -256,6 +265,7 @@ export const CartProvider = ({ children }) => {
     updateQuantity,
     removeFromCart,
     clearCart,
+    refreshCart,
     syncProductStocks,
     stockError,
     setStockError,

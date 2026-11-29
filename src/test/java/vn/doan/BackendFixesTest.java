@@ -22,6 +22,7 @@ import vn.doan.controller.OrderController;
 import vn.doan.controller.PaymentController;
 import vn.doan.controller.ProductController;
 import vn.doan.controller.SubscriptionController;
+import vn.doan.domain.CartItem;
 import vn.doan.domain.Customer;
 import vn.doan.domain.Invoices;
 import vn.doan.domain.Order;
@@ -43,6 +44,7 @@ import vn.doan.dto.request.UserRegisterRequest;
 import vn.doan.dto.response.PaymentUrlResponse;
 import vn.doan.dto.response.ProductResponse;
 import vn.doan.dto.response.UserResponse;
+import vn.doan.repository.CartRepository;
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.InvoicesRepository;
 import vn.doan.repository.OrderRepository;
@@ -83,6 +85,7 @@ class BackendFixesTest {
     private InMemoryInvoicesRepository invoicesRepository;
     private InMemoryPackageRepository packageRepository;
     private InMemorySubscriptionRepository subscriptionRepository;
+    private InMemoryCartRepository cartRepository;
     private StubJdbcTemplate jdbcTemplate;
     private StubInvoiceService invoiceService;
     private SubscriptionService subscriptionService;
@@ -142,9 +145,12 @@ class BackendFixesTest {
         ReflectionTestUtils.setField(customerService, "orderRepo", orderRepository);
         ReflectionTestUtils.setField(customerService, "subscriptionService", subscriptionService);
 
+        cartRepository = new InMemoryCartRepository(productRepository, packageRepository);
         cartService = new CartService(new MockHttpSession());
         ReflectionTestUtils.setField(cartService, "productService", productService);
         ReflectionTestUtils.setField(cartService, "packageService", new PackageService(packageRepository));
+        ReflectionTestUtils.setField(cartService, "cartRepository", cartRepository);
+        ReflectionTestUtils.setField(cartService, "customerRepo", customerRepo);
 
         orderService = new OrderService();
         ReflectionTestUtils.setField(orderService, "cusRepo", customerRepo);
@@ -155,6 +161,7 @@ class BackendFixesTest {
         ReflectionTestUtils.setField(orderService, "subscriptionService", subscriptionService);
         ReflectionTestUtils.setField(orderService, "invoiceService", invoiceService);
         ReflectionTestUtils.setField(orderService, "paymentRepository", paymentRepository);
+        ReflectionTestUtils.setField(orderService, "cartRepository", cartRepository);
 
         paymentService = new PaymentService();
         ReflectionTestUtils.setField(paymentService, "paymentRepository", paymentRepository);
@@ -534,6 +541,47 @@ class BackendFixesTest {
                 .andExpect(jsonPath("$.status").value(true));
     }
 
+    @Test
+    void persistentCartSurvivesAcrossSessionsAndClearsOnCheckout() throws Exception {
+        mockMvc.perform(post("/api/cart/add-item")
+                        .header("Authorization", "Bearer SESSION_US_USER01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"PROD_002\",\"quantity\":2,\"isPackage\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value("PROD_002"))
+                .andExpect(jsonPath("$.items[0].quantity").value(2))
+                .andExpect(jsonPath("$.items[0].isPackage").value(false));
+
+        mockMvc.perform(post("/api/cart/add-item")
+                        .header("Authorization", "Bearer SESSION_US_USER01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"PKG_001\",\"quantity\":1,\"isPackage\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
+
+        mockMvc.perform(get("/api/cart")
+                        .param("customerId", "US_USER01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
+
+        mockMvc.perform(put("/api/cart/update-quantity")
+                        .param("customerId", "US_USER01")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"PROD_002\",\"quantity\":3,\"isPackage\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].quantity").value(3));
+
+        mockMvc.perform(post("/api/orders/checkout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerId\":\"US_USER01\",\"items\":[{\"productId\":\"PROD_002\",\"quantity\":3,\"price\":120000}]}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/cart")
+                        .param("customerId", "US_USER01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
     static class InMemoryUserRepo extends UserRepo {
         final Map<String, User> users = new LinkedHashMap<>();
 
@@ -734,6 +782,119 @@ class BackendFixesTest {
             if (cus.isEmpty()) return List.of();
             String cusId = cus.get().getId();
             return subscriptions.stream().filter(s -> cusId.equals(s.getCustomerId())).toList();
+        }
+    }
+
+    static class InMemoryCartRepository extends CartRepository {
+        private final InMemoryProductRepository productRepository;
+        private final InMemoryPackageRepository packageRepository;
+        private final Map<String, String> customerCarts = new LinkedHashMap<>();
+        private final Map<String, List<StoredCartItem>> cartItems = new LinkedHashMap<>();
+
+        static class StoredCartItem {
+            String packageId;
+            String productId;
+            int quantity;
+
+            StoredCartItem(String packageId, String productId, int quantity) {
+                this.packageId = packageId;
+                this.productId = productId;
+                this.quantity = quantity;
+            }
+        }
+
+        InMemoryCartRepository(InMemoryProductRepository productRepository, InMemoryPackageRepository packageRepository) {
+            this.productRepository = productRepository;
+            this.packageRepository = packageRepository;
+        }
+
+        @Override
+        public Optional<String> findCartIdByCustomerId(String customerId) {
+            return Optional.ofNullable(customerCarts.get(customerId));
+        }
+
+        @Override
+        public String getOrCreateCartId(String customerId) {
+            return customerCarts.computeIfAbsent(customerId, k -> {
+                String id = "CART_" + UUID.randomUUID().toString().substring(0, 8);
+                cartItems.put(id, new ArrayList<>());
+                return id;
+            });
+        }
+
+        @Override
+        public List<CartItem> findItemsByCustomerId(String customerId) {
+            String cartId = customerCarts.get(customerId);
+            if (cartId == null) return List.of();
+            List<StoredCartItem> stored = cartItems.getOrDefault(cartId, List.of());
+            List<CartItem> result = new ArrayList<>();
+            for (StoredCartItem s : stored) {
+                if (s.packageId != null) {
+                    packageRepository.findById(s.packageId).ifPresent(pkg -> result.add(new CartItem(pkg)));
+                } else if (s.productId != null) {
+                    productRepository.findByID(s.productId).ifPresent(prod -> result.add(new CartItem(prod, s.quantity)));
+                }
+            }
+            return result;
+        }
+
+        @Override
+        public Optional<Integer> findProductQuantity(String cartId, String productId) {
+            return cartItems.getOrDefault(cartId, List.of()).stream()
+                    .filter(i -> productId.equals(i.productId))
+                    .map(i -> i.quantity)
+                    .findFirst();
+        }
+
+        @Override
+        public boolean existsPackageInCart(String cartId, String packageId) {
+            return cartItems.getOrDefault(cartId, List.of()).stream()
+                    .anyMatch(i -> packageId.equals(i.packageId));
+        }
+
+        @Override
+        public void addPackageItem(String cartId, String packageId) {
+            cartItems.computeIfAbsent(cartId, k -> new ArrayList<>())
+                    .add(new StoredCartItem(packageId, null, 1));
+        }
+
+        @Override
+        public void addOrUpdateProductItem(String cartId, String productId, int quantity) {
+            List<StoredCartItem> list = cartItems.computeIfAbsent(cartId, k -> new ArrayList<>());
+            for (StoredCartItem i : list) {
+                if (productId.equals(i.productId)) {
+                    i.quantity = quantity;
+                    return;
+                }
+            }
+            list.add(new StoredCartItem(null, productId, quantity));
+        }
+
+        @Override
+        public int updateProductQuantity(String cartId, String productId, int quantity) {
+            List<StoredCartItem> list = cartItems.getOrDefault(cartId, List.of());
+            for (StoredCartItem i : list) {
+                if (productId.equals(i.productId)) {
+                    i.quantity = quantity;
+                    return 1;
+                }
+            }
+            return 0;
+        }
+
+        @Override
+        public void removeItem(String cartId, String itemId, boolean isPackage) {
+            List<StoredCartItem> list = cartItems.get(cartId);
+            if (list == null) return;
+            list.removeIf(i -> isPackage ? itemId.equals(i.packageId) : itemId.equals(i.productId));
+        }
+
+        @Override
+        public void clearCart(String customerId) {
+            String cartId = customerCarts.get(customerId);
+            if (cartId != null) {
+                cartItems.getOrDefault(cartId, new ArrayList<>()).clear();
+            }
         }
     }
 }

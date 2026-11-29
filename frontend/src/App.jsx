@@ -1,11 +1,10 @@
 import React, { useState, useCallback } from "react";
-import { AuthProvider } from "./context/AuthContext.jsx";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import { authApi } from "./api/authApi.js";
 import { NotificationProvider, useNotification } from "./context/NotificationContext.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductProvider } from "./context/ProductContext.jsx";
 import Navbar from "./components/common/Navbar.jsx";
-import Footer from "./components/common/Footer.jsx";
 import CustomerBottomDock from "./components/common/CustomerBottomDock.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import PackagesPage from "./pages/PackagesPage.jsx";
@@ -18,6 +17,7 @@ import RegisterPage from "./pages/RegisterPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 
 const MainContent = ({ currentPage, navigateDirect }) => {
+  const { isAuthenticated, user } = useAuth();
   const { showError, showLoginRequired } = useNotification();
 
   const handleNavigate = useCallback(
@@ -73,15 +73,19 @@ const MainContent = ({ currentPage, navigateDirect }) => {
       <Navbar currentTab={currentPage} onNavigate={handleNavigate} />
 
       {/* 2. Nội dung các trang */}
-      <main className="content" style={currentPage === "login" || currentPage === "register" ? undefined : { paddingBottom: "70px" }}>
+      <main
+        className="content"
+        style={
+          currentPage === "login" || currentPage === "register"
+            ? undefined
+            : { paddingBottom: isAuthenticated && user ? "76px" : "24px" }
+        }
+      >
         {renderPage()}
       </main>
 
       {/* 3. Customer Bottom Dock bo tròn nổi phía dưới */}
       <CustomerBottomDock currentTab={currentPage} onNavigate={handleNavigate} />
-
-      {/* 4. Footer chân trang */}
-      <Footer />
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { useCart } from "../context/CartContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNotification } from "../context/NotificationContext.jsx";
 
-const DEFAULT_GYM_IMG = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=500";
+const DEFAULT_GYM_IMG = "/images/product-whey.jpg";
 
 export default function ProductCard({ product, onAddToCart, onStockLimit }) {
   const { addToCart, items } = useCart();
@@ -19,7 +19,7 @@ export default function ProductCard({ product, onAddToCart, onStockLimit }) {
     return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val || 0);
   };
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!isAuthenticated || !user) {
       showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
       return;
@@ -32,7 +32,7 @@ export default function ProductCard({ product, onAddToCart, onStockLimit }) {
       return;
     }
 
-    const res = addToCart(product, false, 1);
+    const res = await addToCart(product, false, 1);
     if (!res.success) {
       if (res.requiresAuth) {
         showLoginRequired("Bạn cần đăng nhập để tiếp tục.");

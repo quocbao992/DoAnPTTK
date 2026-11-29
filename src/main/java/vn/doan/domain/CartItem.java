@@ -2,6 +2,8 @@ package vn.doan.domain; // hoặc vn.doan.dto tùy cấu trúc dự án của b�
 
 import java.io.Serializable;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 public class CartItem implements Serializable {
     private static final long serialVersionUID = 1L;
     /* 
@@ -33,6 +35,7 @@ public class CartItem implements Serializable {
     }
 
    // Kiểm tra nhanh xem đây là gói tập hay sản phẩm
+    @JsonProperty("isPackage")
     public boolean isPackage() {
         return this.pkg != null;
     }

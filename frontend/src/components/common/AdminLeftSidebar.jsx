@@ -135,7 +135,7 @@ export const AdminLeftSidebar = ({ adminTab, onSelectTab, onNavigateToCustomer }
           aria-label="Đăng xuất"
           title="Đăng xuất Quản trị"
         >
-          <IconLogout size={20} color="#ef4444" />
+          <IconLogout size={20} color="#dc2626" />
           <span className="dock-tooltip dock-tooltip-right">Đăng xuất Quản trị</span>
         </button>
       </div>

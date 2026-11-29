@@ -22,6 +22,7 @@ import vn.doan.domain.Order;
 import vn.doan.domain.OrderItem;
 import vn.doan.domain.enums.OrderStatus;
 import vn.doan.domain.enums.PaymentStatus;
+import vn.doan.repository.CartRepository;
 import vn.doan.repository.CustomerRepo;
 import vn.doan.repository.OrderRepository;
 import vn.doan.repository.PaymentRepository;
@@ -48,6 +49,8 @@ public class OrderService {
     private InvoiceService invoiceService;
     @Autowired(required = false)
     private PaymentRepository paymentRepository;
+    @Autowired(required = false)
+    private CartRepository cartRepository;
 
     @Scheduled(initialDelay = 10000, fixedDelay = 10000)
     @Transactional
@@ -256,6 +259,9 @@ public class OrderService {
 
         newOrder.setTotalAmount(finalTotalAmount);
         orderRepo.save(newOrder);
+        if (cartRepository != null) {
+            cartRepository.clearCart(validCustomerId);
+        }
 
         return newOrder;
     }

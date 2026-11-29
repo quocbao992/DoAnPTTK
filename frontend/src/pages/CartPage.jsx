@@ -71,13 +71,13 @@ export default function CartPage({ onNavigate }) {
     }
   };
 
-  const handleQuantityChange = (item, delta) => {
+  const handleQuantityChange = async (item, delta) => {
     if (!isAuthenticated || !user) {
       showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
       return;
     }
     const nextQty = item.quantity + delta;
-    const res = updateQuantity(item.id, item.isPackage, nextQty);
+    const res = await updateQuantity(item.id, item.isPackage, nextQty);
     if (!res.success) {
       if (res.requiresAuth) {
         showLoginRequired("Bạn cần đăng nhập để tiếp tục.");
@@ -153,7 +153,7 @@ export default function CartPage({ onNavigate }) {
         deadlineMs
       });
       setPaymentResult(null);
-      clearCart();
+      await clearCart();
     } catch (err) {
       console.error("Lỗi đặt hàng:", err);
       const errMsg = err.data?.message || err.data?.error || err.message || "Không thể tạo đơn hàng. Vui lòng thử lại!";

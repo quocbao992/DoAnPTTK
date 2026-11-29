@@ -36,6 +36,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useProducts } from "../context/ProductContext.jsx";
 import { useNotification } from "../context/NotificationContext.jsx";
 import ChangePasswordCard from "../components/common/ChangePasswordCard.jsx";
+import AdminDashboardCharts from "../components/admin/AdminDashboardCharts.jsx";
 import { validateFullName, validatePhone } from "../utils/validators.js";
 import { normalizeVietnamese } from "../utils/textNormalize.js";
 
@@ -54,8 +55,13 @@ export default function AdminPage({ onNavigate }) {
     activePackages: 0,
     totalOrders: 0,
     pendingOrders: 0,
-    totalRevenue: 0
+    totalRevenue: 0,
+    productRevenue: 0,
+    packageRevenue: 0,
+    totalCustomers: 0,
+    activeMembers: 0
   });
+  const [dashboardAnalytics, setDashboardAnalytics] = useState(null);
 
   // 2. Quản lý Sản phẩm
   const [products, setProducts] = useState([]);
@@ -150,10 +156,13 @@ export default function AdminPage({ onNavigate }) {
     setLoading(true);
     try {
       if (tab === "dashboard") {
-        const stats = await analyticsApi.getDashboardSummary();
-        setSummary(stats);
-        const ords = await orderApi.getAllOrdersForAdmin().catch(() => []);
-        setOrders(ords);
+        const analytics = await analyticsApi.getDashboardAnalytics();
+        setDashboardAnalytics(analytics);
+        setSummary(analytics.summary);
+        setOrders(analytics.orders || []);
+        setProducts(analytics.products || []);
+        setPackages(analytics.packages || []);
+        setCustomers(analytics.customers || []);
       } else if (tab === "products") {
         const data = await productApi.getAllForAdmin();
         setProducts(data);
@@ -634,6 +643,26 @@ export default function AdminPage({ onNavigate }) {
         </div>
 
         <div className="admin-stat-card">
+          <div className="stat-icon-box purple">
+            <IconProduct size={24} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-value">{formatPrice(summary.productRevenue)}</span>
+            <span className="stat-label">Doanh thu sản phẩm ({summary.activeProducts}/{summary.totalProducts} SP)</span>
+          </div>
+        </div>
+
+        <div className="admin-stat-card">
+          <div className="stat-icon-box">
+            <IconCustomers size={24} />
+          </div>
+          <div className="stat-info">
+            <span className="stat-value">{summary.activeMembers} / {summary.totalCustomers}</span>
+            <span className="stat-label">Hội viên đang active gói</span>
+          </div>
+        </div>
+
+        <div className="admin-stat-card">
           <div className="stat-icon-box amber">
             <IconClock size={24} />
           </div>
@@ -642,27 +671,13 @@ export default function AdminPage({ onNavigate }) {
             <span className="stat-label">Đơn chờ xác nhận thanh toán</span>
           </div>
         </div>
-
-        <div className="admin-stat-card">
-          <div className="stat-icon-box">
-            <IconPackage size={24} />
-          </div>
-          <div className="stat-info">
-            <span className="stat-value">{summary.activePackages} / {summary.totalPackages}</span>
-            <span className="stat-label">Gói tập đang hoạt động</span>
-          </div>
-        </div>
-
-        <div className="admin-stat-card">
-          <div className="stat-icon-box purple">
-            <IconProduct size={24} />
-          </div>
-          <div className="stat-info">
-            <span className="stat-value">{summary.activeProducts} / {summary.totalProducts}</span>
-            <span className="stat-label">Sản phẩm đang kinh doanh</span>
-          </div>
-        </div>
       </div>
+
+      <AdminDashboardCharts
+        analytics={dashboardAnalytics}
+        onViewCustomers={() => setActiveTab("customers")}
+        onViewProducts={() => setActiveTab("products")}
+      />
 
       <div className="admin-panel-card">
         <div className="panel-header">
@@ -808,7 +823,7 @@ export default function AdminPage({ onNavigate }) {
                   <td><strong>{prod.id}</strong></td>
                   <td>
                     <img
-                      src={prod.imageUrl || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=100"}
+                      src={prod.imageUrl || "/images/product-whey.jpg"}
                       alt={prod.name}
                       style={{ width: "42px", height: "42px", borderRadius: "6px", objectFit: "cover" }}
                     />
@@ -1454,7 +1469,7 @@ export default function AdminPage({ onNavigate }) {
   const tabInfo = getTabTitle();
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#f8fafc" }}>
+    <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "transparent" }}>
       {/* 1. Sidebar bên trái chuẩn nét */}
       <AdminLeftSidebar
         adminTab={activeTab}

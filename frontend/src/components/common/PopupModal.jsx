@@ -27,7 +27,7 @@ const ICON_CONFIG = {
   info: {
     bg: "#eff6ff",
     border: "#bfdbfe",
-    color: "#0057ff",
+    color: "#1d4ed8",
     path: (
       <>
         <circle cx="12" cy="12" r="10" />
@@ -51,7 +51,7 @@ const ICON_CONFIG = {
   prompt: {
     bg: "#eff6ff",
     border: "#bfdbfe",
-    color: "#0057ff",
+    color: "#1d4ed8",
     path: (
       <>
         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -62,7 +62,7 @@ const ICON_CONFIG = {
   login: {
     bg: "#eff6ff",
     border: "#bfdbfe",
-    color: "#0057ff",
+    color: "#1d4ed8",
     path: (
       <>
         <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />

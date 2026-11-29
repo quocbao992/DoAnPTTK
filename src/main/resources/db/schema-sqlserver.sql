@@ -194,6 +194,50 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.cart', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.cart (
+        id NVARCHAR(50) NOT NULL,
+        customerId NVARCHAR(50) NOT NULL,
+        createdAt DATETIME2 NOT NULL CONSTRAINT df_cart_createdAt DEFAULT SYSUTCDATETIME(),
+        updatedAt DATETIME2 NOT NULL CONSTRAINT df_cart_updatedAt DEFAULT SYSUTCDATETIME(),
+
+        CONSTRAINT pk_cart PRIMARY KEY (id),
+        CONSTRAINT uq_cart_customerId UNIQUE (customerId),
+        CONSTRAINT fk_cart_customer
+            FOREIGN KEY (customerId) REFERENCES dbo.customer(id) ON DELETE CASCADE
+    );
+END;
+GO
+
+IF OBJECT_ID(N'dbo.cart_items', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.cart_items (
+        id NVARCHAR(50) NOT NULL,
+        cartId NVARCHAR(50) NOT NULL,
+        packageId NVARCHAR(50) NULL,
+        productId NVARCHAR(50) NULL,
+        quantity BIGINT NOT NULL CONSTRAINT df_cart_items_quantity DEFAULT 1,
+
+        CONSTRAINT pk_cart_items PRIMARY KEY (id),
+        CONSTRAINT fk_cart_items_cart
+            FOREIGN KEY (cartId) REFERENCES dbo.cart(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cart_items_package
+            FOREIGN KEY (packageId) REFERENCES dbo.package(id),
+        CONSTRAINT fk_cart_items_product
+            FOREIGN KEY (productId) REFERENCES dbo.product(id),
+        CONSTRAINT ck_cart_items_quantity CHECK (quantity > 0),
+        CONSTRAINT ck_cart_items_reference CHECK (
+            (packageId IS NOT NULL AND productId IS NULL)
+            OR (packageId IS NULL AND productId IS NOT NULL)
+        ),
+        CONSTRAINT ck_cart_items_package_quantity CHECK (
+            packageId IS NULL OR quantity = 1
+        )
+    );
+END;
+GO
+
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = N'ix_orders_customerId_createdAt'
