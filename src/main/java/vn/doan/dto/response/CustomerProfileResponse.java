@@ -71,5 +71,9 @@ public class CustomerProfileResponse {
     }
     public List<SubscriptionResponse> getSubscriptions() 
     { return subscriptionList; }
+
+    public List<SubscriptionResponse> getSubscriptionList() {
+        return subscriptionList;
+    }
     
 }

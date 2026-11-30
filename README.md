@@ -41,21 +41,31 @@ cd DoAn
 
 ---
 
-### Bước 2: Khởi động CSDL bằng Docker Desktop
+### Bước 2: Khởi động toàn bộ hệ thống bằng Docker (Khuyến nghị)
 
 Hãy đảm bảo **Docker Desktop đã được bật** trên máy của bạn. Tại thư mục gốc của dự án (`DoAn`), chạy lệnh:
 
 ```bash
-docker compose up -d
+docker compose up --build -d
 ```
 
-> **Cơ chế tự động:** Docker Compose sẽ tải image Microsoft SQL Server 2022, kích hoạt container, kiểm tra trạng thái và tự động thực thi file `init.sql` để tạo database **`DoAn`**, đầy đủ **9 bảng** dữ liệu cùng các index và dữ liệu mẫu (seed data) ban đầu.
+> **Cơ chế tự động:** Docker Compose sẽ build và khởi động đầy đủ 5 service:
+> - `sqlserver` (SQL Server 2022, cổng `1433`)
+> - `sqlserver-init` (tự động chạy `init.sql` theo cơ chế idempotent để tạo database **`DoAn`**, 9 bảng, index và dữ liệu mẫu)
+> - `redis` (Redis 7, cổng `6379`)
+> - `backend` (Spring Boot API, cổng `8080`, healthcheck `/api/health`)
+> - `frontend` (React + Nginx SPA & reverse proxy `/api` -> `backend:8080`, cổng `3636`)
+
+Sau khi các container ở trạng thái `healthy`:
+- Truy cập giao diện web tại: `http://localhost:3636`
+- Kiểm tra API Backend tại: `http://localhost:8080/api/health`
 
 Kiểm tra trạng thái container:
 ```bash
 docker compose ps
 ```
-Nếu thấy `sqlserver-webgym` ở trạng thái `healthy` hoặc `Up` là thành công!
+
+*(Nếu chỉ muốn chạy CSDL + Redis trên Docker để dev local Backend/Frontend bằng `mvnw` và `npm run dev`, chạy: `docker compose up -d sqlserver sqlserver-init redis`.)*
 
 ---
 
@@ -167,10 +177,11 @@ src/main/java/vn/doan/
 
 | Thao tác | Lệnh |
 |---|---|
-| Khởi động CSDL nền | `docker compose up -d` |
+| Khởi động toàn bộ stack (build + run) | `docker compose up --build -d` |
+| Chỉ khởi động CSDL & Redis cho dev local | `docker compose up -d sqlserver sqlserver-init redis` |
 | Xem trạng thái container | `docker compose ps` |
-| Xem log CSDL SQL Server | `docker compose logs -f sqlserver` |
-| Tắt CSDL (giữ nguyên dữ liệu) | `docker compose stop` |
+| Xem log các service | `docker compose logs -f backend frontend sqlserver` |
+| Tắt hệ thống (giữ nguyên dữ liệu) | `docker compose stop` |
 | Xóa container (xóa sạch cả dữ liệu để nạp lại) | `docker compose down -v` |
 
 ### Maven Wrapper

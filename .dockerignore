@@ -1,0 +1,14 @@
+frontend/
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+*.log
+*.md
+.env
+run-dev.bat
+docker-compose*.yml
+Dockerfile*
+.dockerignore

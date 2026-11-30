@@ -2,25 +2,34 @@ package vn.doan.service;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.servlet.http.HttpSession;
 import vn.doan.domain.Cart;
 import vn.doan.domain.CartItem;
+import vn.doan.domain.Customer;
+import vn.doan.domain.Package;
 import vn.doan.domain.Product;
 import vn.doan.dto.request.CartItemRequest;
-import vn.doan.domain.Package;
+import vn.doan.repository.CartRepository;
+import vn.doan.repository.CustomerRepo;
 
 
 
 @Service
 public class CartService {
-    @Autowired 
+    @Autowired
     private ProductService productService;
-    @Autowired 
+    @Autowired
     private PackageService packageService;
+    @Autowired(required = false)
+    private CartRepository cartRepository;
+    @Autowired(required = false)
+    private CustomerRepo customerRepo;
 
     private final HttpSession session;
     private static final String CART_SESSION_KEY = "CURRENT_CART";
@@ -29,39 +38,98 @@ public class CartService {
         this.session = session;
     }
 
-    /**
-     * Tìm / Lấy giỏ hàng từ Session của người dùng hiện tại
-     */
+    private String resolveCustomerId(String customerOrUserId) {
+        if (cartRepository == null || customerOrUserId == null || customerOrUserId.isBlank()) {
+            return null;
+        }
+        String trimmed = customerOrUserId.trim();
+        if (customerRepo == null) {
+            return trimmed;
+        }
+        Optional<Customer> byId = customerRepo.findById(trimmed);
+        if (byId.isPresent()) {
+            return byId.get().getId();
+        }
+        Optional<Customer> byUserId = customerRepo.findByUserId(trimmed);
+        return byUserId.map(Customer::getId).orElse(null);
+    }
+
+    private String resolveCurrentSessionUserId() {
+        if (session == null) {
+            return null;
+        }
+        Object attr = session.getAttribute("CURRENT_USER_ID");
+        return attr != null ? attr.toString() : null;
+    }
+
     public Cart getCart() {
+        return getCart(resolveCurrentSessionUserId());
+    }
+
+    public Cart getCart(String customerOrUserId) {
+        String customerId = resolveCustomerId(customerOrUserId);
+        if (customerId != null) {
+            Cart cart = new Cart();
+            cart.getItems().addAll(cartRepository.findItemsByCustomerId(customerId));
+            return cart;
+        }
         Cart cart = (Cart) session.getAttribute(CART_SESSION_KEY);
-        
-        // Nếu trong Session chưa có giỏ hàng thì tạo mới và lưu vào Session
         if (cart == null) {
             cart = new Cart();
             session.setAttribute(CART_SESSION_KEY, cart);
         }
-        
         return cart;
     }
 
     public void addItem(CartItemRequest request) {
-        if (request == null || request.getId() == null || request.getId().isBlank()) {
-            throw new IllegalArgumentException("Ma san pham/goi tap khong duoc de trong!");
-        }
-        List<CartItem> items = getCart().getItems();
+        addItem(resolveCurrentSessionUserId(), request);
+    }
 
+    @Transactional
+    public void addItem(String customerOrUserId, CartItemRequest request) {
+        if (request == null || request.getId() == null || request.getId().isBlank()) {
+            throw new IllegalArgumentException("Mã sản phẩm/gói tập không được để trống!");
+        }
+        String customerId = resolveCustomerId(
+                customerOrUserId != null && !customerOrUserId.isBlank() ? customerOrUserId : request.getCustomerId()
+        );
+        if (customerId != null) {
+            String cartId = cartRepository.getOrCreateCartId(customerId);
+            if (request.isPackage()) {
+                if (cartRepository.existsPackageInCart(cartId, request.getId())) {
+                    return;
+                }
+                packageService.getActivePackageById(request.getId());
+                cartRepository.addPackageItem(cartId, request.getId());
+            } else {
+                if (request.getQuantity() <= 0) {
+                    throw new IllegalArgumentException("Số lượng sản phẩm phải lớn hơn 0!");
+                }
+                int qty = request.getQuantity();
+                int currentQty = cartRepository.findProductQuantity(cartId, request.getId()).orElse(0);
+                int newQty = currentQty + qty;
+                productService.getProductForPurchase(request.getId(), newQty);
+                cartRepository.addOrUpdateProductItem(cartId, request.getId(), newQty);
+            }
+            return;
+        }
+
+        List<CartItem> items = getCart((String) null).getItems();
         if (request.isPackage()) {
             for (CartItem item : items) {
-                if (item.isPackage() && item.getId().equals(request.getId())) return;  // gói chỉ mua 1
+                if (item.isPackage() && item.getId().equals(request.getId())) return;
             }
             Package pkg = packageService.getActivePackageById(request.getId());
             items.add(new CartItem(pkg));
         } else {
-            int qty = Math.max(request.getQuantity(), 1);               // chặn số lượng âm
+            if (request.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Số lượng sản phẩm phải lớn hơn 0!");
+            }
+            int qty = request.getQuantity();
             for (CartItem item : items) {
                 if (!item.isPackage() && item.getId().equals(request.getId())) {
                     int newQty = item.getQuantity() + qty;
-                    productService.getProductForPurchase(request.getId(), newQty);   // đủ kho?
+                    productService.getProductForPurchase(request.getId(), newQty);
                     item.setQuantity(newQty);
                     return;
                 }
@@ -71,15 +139,55 @@ public class CartService {
         }
     }
 
-    // 3. Cập nhật số lượng của một sản phẩm
     public void updateQuantity(String id, int quantity) {
-        Cart cart = getCart();
-        List<CartItem> items = cart.getItems();
+        updateQuantity(resolveCurrentSessionUserId(), id, quantity, null);
+    }
 
+    @Transactional
+    public void updateQuantity(String customerOrUserId, String id, int quantity, Boolean isPackage) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Mã sản phẩm không được để trống!");
+        }
+        String customerId = resolveCustomerId(customerOrUserId);
+        if (customerId != null) {
+            String cartId = cartRepository.getOrCreateCartId(customerId);
+            List<CartItem> items = cartRepository.findItemsByCustomerId(customerId);
+            for (CartItem item : items) {
+                if (item.getId().equals(id) && (isPackage == null || item.isPackage() == isPackage)) {
+                    if (item.isPackage()) {
+                        if (quantity <= 0) {
+                            cartRepository.removeItem(cartId, id, true);
+                        } else if (quantity > 1) {
+                            throw new IllegalArgumentException("Gói tập chỉ có thể mua với số lượng 1!");
+                        }
+                        return;
+                    }
+                    if (quantity <= 0) {
+                        cartRepository.removeItem(cartId, id, false);
+                    } else {
+                        productService.getProductForPurchase(id, quantity);
+                        cartRepository.updateProductQuantity(cartId, id, quantity);
+                    }
+                    return;
+                }
+            }
+            throw new NoSuchElementException("Sản phẩm không có trong giỏ hàng: " + id);
+        }
+
+        Cart cart = getCart((String) null);
+        List<CartItem> items = cart.getItems();
         for (CartItem item : items) {
-            if (item.getId().equals(id) && !item.isPackage()) {
+            if (item.getId().equals(id) && (isPackage == null || item.isPackage() == isPackage)) {
+                if (item.isPackage()) {
+                    if (quantity <= 0) {
+                        removeItem((String) null, id, true);
+                    } else if (quantity > 1) {
+                        throw new IllegalArgumentException("Gói tập chỉ có thể mua với số lượng 1!");
+                    }
+                    return;
+                }
                 if (quantity <= 0) {
-                    removeItem(id, false);
+                    removeItem((String) null, id, false);
                 } else {
                     productService.getProductForPurchase(id, quantity);
                     item.setQuantity(quantity);
@@ -87,24 +195,46 @@ public class CartService {
                 return;
             }
         }
-        throw new NoSuchElementException("San pham khong co trong gio hang: " + id);
+        throw new NoSuchElementException("Sản phẩm không có trong giỏ hàng: " + id);
     }
 
-    // 4. Xóa một món ra khỏi giỏ
     public void removeItem(String id, boolean isPackage) {
-        Cart cart = getCart();
+        removeItem(resolveCurrentSessionUserId(), id, isPackage);
+    }
+
+    @Transactional
+    public void removeItem(String customerOrUserId, String id, boolean isPackage) {
+        String customerId = resolveCustomerId(customerOrUserId);
+        if (customerId != null) {
+            cartRepository.findCartIdByCustomerId(customerId)
+                    .ifPresent(cartId -> cartRepository.removeItem(cartId, id, isPackage));
+            return;
+        }
+        Cart cart = getCart((String) null);
         cart.getItems().removeIf(item -> item.getId().equals(id) && item.isPackage() == isPackage);
     }
 
-    // 5. Xóa sạch giỏ hàng (Sau khi thanh toán thành công)
-   public void clear() {
-        Cart cart = getCart();
+    public void clear() {
+        clear(resolveCurrentSessionUserId());
+    }
+
+    @Transactional
+    public void clear(String customerOrUserId) {
+        String customerId = resolveCustomerId(customerOrUserId);
+        if (customerId != null) {
+            cartRepository.clearCart(customerId);
+            return;
+        }
+        Cart cart = getCart((String) null);
         cart.getItems().clear();
     }
 
-    // 6. Tính tổng tiền tạm tính của cả giỏ hàng
     public long getTotalAmount() {
-        Cart cart = getCart();
+        return getTotalAmount(resolveCurrentSessionUserId());
+    }
+
+    public long getTotalAmount(String customerOrUserId) {
+        Cart cart = getCart(customerOrUserId);
         long total = 0;
         for (CartItem item : cart.getItems()) {
             total += item.getSubTotal();
@@ -112,14 +242,16 @@ public class CartService {
         return total;
     }
 
-    // 7. Đếm tổng số lượng món trong giỏ (dùng để hiện số đỏ nhỏ trên icon giỏ hàng)
     public int getTotalQuantity() {
-        Cart cart = getCart();
+        return getTotalQuantity(resolveCurrentSessionUserId());
+    }
+
+    public int getTotalQuantity(String customerOrUserId) {
+        Cart cart = getCart(customerOrUserId);
         int count = 0;
         for (CartItem item : cart.getItems()) {
             count += item.getQuantity();
         }
         return count;
     }
-
 }

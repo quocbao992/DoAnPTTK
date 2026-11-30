@@ -1,0 +1,21 @@
+@baseUrl = http://localhost:3636/api
+
+### 1. Test thành công với BANK_TRANSFER
+POST {{baseUrl}}/payment
+Content-Type: application/json
+
+{
+  "orderId": "ORD_001",
+  "paymentMethod": "BANK_TRANSFER"
+}
+
+### 2. Bấm nút giả lập thanh toán thành công
+POST {{baseUrl}}/payment/mock-success
+Content-Type: application/json
+
+{
+  "orderId": "ORD_001"
+}
+
+### 3. Kiểm tra trạng thái đơn sau khi giả lập (Sẽ là SUCCESS)
+GET {{baseUrl}}/payment/status/ORD_001

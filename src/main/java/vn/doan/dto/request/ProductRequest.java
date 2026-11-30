@@ -6,6 +6,7 @@ public class ProductRequest {
     private long stockQuantity;
     private String description;
     private String imageUrl;
+    private Boolean status;
 
     public ProductRequest() {
     }
@@ -16,6 +17,15 @@ public class ProductRequest {
         this.stockQuantity = stockQuantity;
         this.description = description;
         this.imageUrl = imageUrl;
+    }
+
+    public ProductRequest(String name, long price, long stockQuantity, String description, String imageUrl, Boolean status) {
+        this.name = name;
+        this.price = price;
+        this.stockQuantity = stockQuantity;
+        this.description = description;
+        this.imageUrl = imageUrl;
+        this.status = status;
     }
 
     public String getName() {
@@ -56,5 +66,13 @@ public class ProductRequest {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public Boolean getStatus() {
+        return status;
+    }
+
+    public void setStatus(Boolean status) {
+        this.status = status;
     }
 }

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @SuppressWarnings("null")
-@Repository 
+@Repository
 public class PaymentRepository {
 
     @Autowired
@@ -24,16 +24,22 @@ public class PaymentRepository {
         payment.setId(rs.getString("id"));
         payment.setOrderId(rs.getString("orderId"));
         payment.setTotalAmount(rs.getLong("totalAmount"));
-
-        // Chuyển String từ Database sang Enum an toàn
         String methodStr = rs.getString("paymentMethod");
         if (methodStr != null) {
-            payment.setPaymentMethod(PaymentMethod.valueOf(methodStr));
+            try {
+                payment.setPaymentMethod(PaymentMethod.valueOf(methodStr));
+            } catch (IllegalArgumentException e) {
+                payment.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
+            }
         }
 
         String statusStr = rs.getString("paymentStatus");
         if (statusStr != null) {
-            payment.setPaymentStatus(PaymentStatus.valueOf(statusStr));
+            try {
+                payment.setPaymentStatus(PaymentStatus.valueOf(statusStr));
+            } catch (IllegalArgumentException e) {
+                payment.setPaymentStatus(PaymentStatus.PENDING);
+            }
         }
 
         payment.setPaymentDate(rs.getObject("paymentDate", LocalDateTime.class));
@@ -62,9 +68,24 @@ public class PaymentRepository {
     public List<Payment> findByPaymentStatus(PaymentStatus paymentStatus) {
         String sql = "SELECT * FROM payment WHERE paymentStatus = ?";
         return jdbcTemplate.query(
-            sql, 
-            paymentRowMapper, 
+            sql,
+            paymentRowMapper,
             paymentStatus != null ? paymentStatus.name() : null
         );
+    }
+
+    public int updateStatus(String orderId, PaymentStatus status) {
+        String sql = "UPDATE payment SET paymentStatus = ? WHERE orderId = ?";
+        return jdbcTemplate.update(sql, status != null ? status.name() : null, orderId);
+    }
+
+    public int updatePendingStatus(String orderId, PaymentStatus status) {
+        String sql = "UPDATE payment SET paymentStatus = ? WHERE orderId = ? AND paymentStatus = 'PENDING'";
+        return jdbcTemplate.update(sql, status != null ? status.name() : null, orderId);
+    }
+
+    public int updateStatusById(String paymentId, PaymentStatus status, LocalDateTime paymentDate) {
+        String sql = "UPDATE payment SET paymentStatus = ?, paymentDate = ? WHERE id = ? AND paymentStatus = 'PENDING'";
+        return jdbcTemplate.update(sql, status != null ? status.name() : null, paymentDate, paymentId);
     }
 }

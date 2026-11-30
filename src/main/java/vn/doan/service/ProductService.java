@@ -8,10 +8,12 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.doan.config.InsufficientStockException;
 import vn.doan.domain.Product;
 import vn.doan.dto.request.ProductRequest;
 import vn.doan.dto.response.ProductResponse;
 import vn.doan.repository.ProductRepository;
+import vn.doan.util.ValidationUtils;
 
 @Service
 public class ProductService {
@@ -23,12 +25,12 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts() {
-        return convertProductsToResponses(productRepository.findAllActive());
+        return convertProductsToResponses(productRepository.findAll());
     }
 
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllActiveProducts() {
-        return convertProductsToResponses(productRepository.findAll());
+        return convertProductsToResponses(productRepository.findAllActive());
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +47,16 @@ public class ProductService {
         if (keyword == null || keyword.isBlank()) {
             throw new IllegalArgumentException("Từ khóa tìm kiếm không được để trống.");
         }
-        return convertProductsToResponses(productRepository.searchByName(keyword.trim()));
+        String normalizedKeyword = ValidationUtils.normalizeVietnamese(keyword);
+        List<Product> activeProducts = productRepository.findAllActive();
+        List<Product> matched = new ArrayList<>();
+        for (Product product : activeProducts) {
+            String normalizedName = ValidationUtils.normalizeVietnamese(product.getName());
+            if (normalizedName.contains(normalizedKeyword)) {
+                matched.add(product);
+            }
+        }
+        return convertProductsToResponses(matched);
     }
 
     @Transactional(readOnly = true)
@@ -83,11 +94,15 @@ public class ProductService {
                 .orElseThrow(() -> new NoSuchElementException(
                         "Không tìm thấy sản phẩm đang hoạt động có mã: " + id));
         if (product.getStockQuantity() < quantity) {
-            throw new IllegalStateException(
-                    "Sản phẩm " + id + " không đủ tồn kho. Hiện còn: " + product.getStockQuantity());
+            throw new InsufficientStockException(
+                    product.getId(),
+                    product.getName(),
+                    quantity,
+                    product.getStockQuantity());
         }
         return product;
     }
+
     @Transactional
     public void purchaseProduct(String productId, long quantity) {
         validateId(productId);
@@ -99,8 +114,11 @@ public class ProductService {
         if (updatedRows == 0) {
             Product product = productRepository.findByID(productId)
                     .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm có mã: " + productId));
-            throw new IllegalStateException(
-                    "Sản phẩm " + productId + " không đủ tồn kho. Hiện còn: " + product.getStockQuantity());
+            throw new InsufficientStockException(
+                    product.getId(),
+                    product.getName(),
+                    quantity,
+                    product.getStockQuantity());
         }
     }
 
@@ -128,7 +146,6 @@ public class ProductService {
         return convertProductToResponse(product);
     }
 
-
     @Transactional
     public ProductResponse updateProduct(String id, ProductRequest request) {
         validateId(id);
@@ -143,6 +160,13 @@ public class ProductService {
         product.setStockQuantity(request.getStockQuantity());
         product.setDescription(request.getDescription());
         product.setImageUrl(request.getImageUrl());
+        if (request.getStatus() != null) {
+            if (Boolean.TRUE.equals(request.getStatus())) {
+                product.activate();
+            } else {
+                product.deactivate();
+            }
+        }
 
         validateProduct(product);
         productRepository.update(product);
@@ -173,12 +197,9 @@ public class ProductService {
 
     private List<ProductResponse> convertProductsToResponses(List<Product> products) {
         List<ProductResponse> responses = new ArrayList<>();
-
         for (Product product : products) {
-            ProductResponse response = convertProductToResponse(product);
-            responses.add(response);
+            responses.add(convertProductToResponse(product));
         }
-
         return responses;
     }
 

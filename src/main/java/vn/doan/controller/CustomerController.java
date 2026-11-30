@@ -16,26 +16,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.SessionAttribute;
 
+import jakarta.validation.Valid;
 import vn.doan.domain.Customer;
 import vn.doan.dto.request.ChangePasswordRequest;
 import vn.doan.dto.request.CustomerUpdateProfileRequest;
 import vn.doan.dto.response.CustomerProfileResponse;
-import vn.doan.service.CustomerService;
 import vn.doan.repository.CustomerRepo;
-import vn.doan.service.UserService;
+import vn.doan.service.CustomerService;
 
-@RestController 
-@RequestMapping("/api/customer") 
+@RestController
+@RequestMapping("/api/customer")
 public class CustomerController {
-    @Autowired 
+    @Autowired
     private CustomerService customerService;
-    @Autowired 
+    @Autowired
     private CustomerRepo customerRepo;
-    @Autowired 
-    private UserService userService;
-    
     @GetMapping("/profile")
-    public ResponseEntity<?> getProfile(@SessionAttribute("CURRENT_USER_ID") String userId){
+    public ResponseEntity<?> getProfile(
+            @SessionAttribute(value = "CURRENT_USER_ID", required = false) String userId) {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Vui lòng đăng nhập để thực hiện thao tác này!"));
@@ -43,18 +41,25 @@ public class CustomerController {
         CustomerProfileResponse cusProfile = customerService.getProfile(userId);
         return ResponseEntity.ok(cusProfile);
     }
-    
+
+    @GetMapping("/profile/{userId}")
+    public ResponseEntity<?> getProfileByUserId(@PathVariable("userId") String userId) {
+        CustomerProfileResponse cusProfile = customerService.getProfile(userId);
+        return ResponseEntity.ok(cusProfile);
+    }
+
     @PutMapping("/profile")
-    public ResponseEntity<?> updateProfile(@SessionAttribute("CURRENT_USER_ID") String userId,@RequestBody CustomerUpdateProfileRequest update){
+    public ResponseEntity<?> updateProfile(
+            @SessionAttribute(value = "CURRENT_USER_ID", required = false) String userId,
+            @Valid @RequestBody CustomerUpdateProfileRequest update) {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Vui lòng đăng nhập để thực hiện thao tác này!"));
         }
         CustomerProfileResponse response = customerService.updateProfile(userId, update);
         return ResponseEntity.ok(Map.of(
-        "message", "Cập nhật hồ sơ thành công!",
-        "data", response));
-
+                "message", "Cập nhật hồ sơ thành công!",
+                "data", response));
     }
 
     @PutMapping("/change-password")
@@ -70,21 +75,21 @@ public class CustomerController {
     }
 
     @GetMapping("/admin/all")
-    public ResponseEntity<?> getCustomerList(){
+    public ResponseEntity<?> getCustomerList() {
         List<Customer> list = customerService.getAllCustomerList();
         return ResponseEntity.ok(list);
     }
 
     @GetMapping("/admin/{id}")
-    public ResponseEntity<?> getCustomerDetails(@PathVariable("id") String userId){
+    public ResponseEntity<?> getCustomerDetails(@PathVariable("id") String userId) {
         Optional<Customer> customer = customerService.getCustomerById(userId);
         return ResponseEntity.ok(customer);
     }
 
     @DeleteMapping("/admin/{id}")
-    public ResponseEntity<?> deleteCustomer(@PathVariable("id") String userId){
+    public ResponseEntity<?> deleteCustomer(@PathVariable("id") String userId) {
         Optional<Customer> customer = customerRepo.findByUserId(userId);
         customerService.removeCustomer(customer);
-        return ResponseEntity.ok(Map.of("message","Xoa thanh cong hoi vien voi UserID: "+ userId));
+        return ResponseEntity.ok(Map.of("message", "Xoa thanh cong hoi vien voi UserID: " + userId));
     }
 }
