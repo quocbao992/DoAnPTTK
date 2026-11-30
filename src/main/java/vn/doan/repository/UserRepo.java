@@ -24,7 +24,6 @@ public class UserRepo {
     user.setHashPassword(rs.getString("hashPassword")); // Đảm bảo gán đúng vào thuộc tính password của User
     user.setRole(rs.getString("role"));
     user.setEmail(rs.getString("email"));
-    user.setDisplayName(rs.getString("displayName"));
     user.setAvatarUrl(rs.getString("avatarUrl"));
     user.setCreatedAt(rs.getObject("createdAt", LocalDateTime.class));
     user.setUpdatedAt(rs.getObject("updatedAt", LocalDateTime.class));

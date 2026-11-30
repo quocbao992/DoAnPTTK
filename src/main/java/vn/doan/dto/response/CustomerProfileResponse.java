@@ -11,7 +11,6 @@ public class CustomerProfileResponse {
     private LocalDate dateOfBirth;
     private boolean gender;
     private String username;
-    //Them Subscpit
 
     private List<SubscriptionResponse> subscriptionList;
 

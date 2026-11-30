@@ -7,19 +7,17 @@ public class User {
     private String hashPassword;
     private String role;
     private String email;
-    private String displayName;
     private String avatarUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    public User(String id, String username, String hashPassword, String role, String email, String displayName,
+    public User(String id, String username, String hashPassword, String role, String email,
             String avatarUrl, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.username = username;
         this.hashPassword = hashPassword;
         this.role = role;
         this.email = email;
-        this.displayName = displayName;
         this.avatarUrl = avatarUrl;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -90,14 +88,6 @@ public class User {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    public String getDisplayName() {
-        return displayName;
-    }
-
-    public void setDisplayName(String displayName) {
-        this.displayName = displayName;
     }
     
 }

@@ -99,7 +99,6 @@ public class CustomerService {
     public CustomerProfileResponse updateProfile(String userId, CustomerUpdateProfileRequest update) {
         // Tim profile Cus dua tren userId
         Customer currentCus = cusRepo.findByUserId(userId).orElseThrow(()-> new IllegalArgumentException("Khong tim thay thong tin khach hang!"));
-        User currentUser = userRepo.findById(userId).orElseThrow(()-> new IllegalArgumentException("Vui long dang nhap truoc khi thao tac!"));
         // cap nhat thong tin moi
        if (update.getPhone() != null && !update.getPhone().isBlank() 
             && !update.getPhone().equals(currentCus.getPhone())) {
@@ -107,10 +106,6 @@ public class CustomerService {
             throw new IllegalArgumentException("Số điện thoại đã được sử dụng!");
         }
         currentCus.setPhone(update.getPhone());
-        }
-        
-        if (update.getDisplayName()!=null && update.getDisplayName().isBlank()) {
-            currentUser.setDisplayName(update.getDisplayName());
         }
 
         // 3. Cập nhật các thông tin khác (chỉ cập nhật nếu có dữ liệu mới)

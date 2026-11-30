@@ -75,7 +75,6 @@ public class UserService {
 
         newUser.setRole("CUSTOMER"); 
         newUser.setEmail(userRequest.getEmail());
-        newUser.setDisplayName(null);
         newUser.setAvatarUrl(null);
         newUser.setCreatedAt(LocalDateTime.now());
         newUser.setUpdatedAt(null);
