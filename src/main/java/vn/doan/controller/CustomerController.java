@@ -62,17 +62,6 @@ public class CustomerController {
                 "data", response));
     }
 
-    @PutMapping("/change-password")
-    public ResponseEntity<?> changePassword(@SessionAttribute(value = "CURRENT_USER_ID", required = false) String userId, @RequestBody ChangePasswordRequest request){
-        if (userId == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Vui lòng đăng nhập để thực hiện thao tác này!"));
-        }
-        userService.changePassword(userId, request);
-        return ResponseEntity.ok(Map.of(
-            "message", "Thay doi mat khau thanh cong!"
-        ));
-    }
 
     @GetMapping("/admin/all")
     public ResponseEntity<?> getCustomerList() {

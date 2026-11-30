@@ -33,7 +33,6 @@ import vn.doan.domain.Product;
 import vn.doan.domain.Subscription;
 import vn.doan.domain.User;
 import vn.doan.domain.enums.OrderStatus;
-import vn.doan.domain.enums.PaymentMethod;
 import vn.doan.domain.enums.PaymentStatus;
 import vn.doan.domain.enums.SubscriptionStatus;
 import vn.doan.dto.request.CartItemRequest;

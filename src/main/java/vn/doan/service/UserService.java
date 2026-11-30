@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.doan.config.UnauthorizedException;
 import vn.doan.domain.Customer;
 import vn.doan.domain.User;
-import vn.doan.dto.request.ChangePasswordRequest;
 import vn.doan.dto.request.UserLoginRequest;
 import vn.doan.dto.request.UserRegisterRequest;
 import vn.doan.dto.response.UserResponse;
@@ -28,7 +27,6 @@ public class UserService {
     private final UserRepo userRepo;
     private final CustomerRepo customerRepo;
     private final PasswordEncoder passwordEncoder;
-    Map<String, String> errors = new HashMap<>();
 
     public UserService(UserRepo userRepo, CustomerRepo customerRepo, PasswordEncoder passwordEncoder) {
         this.userRepo = userRepo;
@@ -36,9 +34,6 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-
-    
-    
     @Transactional
     public UserResponse registerUser(UserRegisterRequest userRequest) {
         if (userRequest == null) {
@@ -198,7 +193,7 @@ public class UserService {
             throw new RuntimeException("Mật khẩu hiện tại không chính xác!");
         }
         // Băm mật khẩu mới
-        String encodedPassword = passwordEncoder.encode(request.getNewPassword());
+        String encodedPassword = passwordEncoder.encode(newPassword);
 
         userRepo.updatePassword(currentUser.getId(), encodedPassword);
         currentUser.setHashPassword(encodedPassword);
@@ -238,7 +233,7 @@ public class UserService {
 
         Optional<User> account = userRepo.findByEmail(email.trim());
         if (account.isEmpty()) {
-            throw new IllegalArgumentException("Không tìm thấy tài khoản phù hợp với email đã cung cấp!");
+            throw new RuntimeException("Không tìm thấy tài khoản phù hợp với email đã cung cấp!");
         }
 
         return account.get().getUsername();
@@ -254,9 +249,9 @@ public class UserService {
         validateNewPassword(newPassword, newPasswordConfirm);
 
         User account = userRepo.findByUsername(username.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Thông tin xác minh tài khoản không chính xác!"));
+                .orElseThrow(() -> new RuntimeException("Thông tin xác minh tài khoản không chính xác!"));
         if (account.getEmail() == null || !account.getEmail().equalsIgnoreCase(email.trim())) {
-            throw new IllegalArgumentException("Thông tin xác minh tài khoản không chính xác!");
+            throw new RuntimeException("Thông tin xác minh tài khoản không chính xác!");
         }
 
         String encodedPassword = passwordEncoder.encode(newPassword);
