@@ -100,7 +100,7 @@ public class OrderService {
 
         long finalTotalAmount = 0L;
         for (OrderItem item : items) {
-            String newOrderItemId = "ORDITEM_" +, 8);
+            String newOrderItemId = "ORDITEM_" +UUID.randomUUID().toString().substring(0, 8);
             item.setId(newOrderItemId);
             item.setOrderId(generatedOrderId);
             newOrder.addItem(item);
@@ -141,4 +141,4 @@ public class OrderService {
         return orderRepo.findByCustomerId(customerId);
     }
 
-} UUID.randomUUID().toString().substring(0
+} 
